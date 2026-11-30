@@ -7,13 +7,11 @@ const SEARCH_DEBOUNCE_MS = 200;
 const DAY_MS = 86400000;
 const STORAGE_STATE = "spicetify-library:state";
 const RELEASE_TYPES = ["album", "ep", "single"];
-const TYPE_LABELS = { album: "ALBUM", ep: "EP", single: "SINGLE" };
+const TYPE_NAMES = { album: "Album", ep: "EP", single: "Single" };
 const TYPE_PLURALS = { album: "Albums", ep: "EPs", single: "Singles" };
-const DEFAULT_COLORS = {
-  library: { album: "#8b5cf6", ep: "#38bdf8", single: "#10b981" },
-  releases: { album: "#e0b766", ep: "#6ec6d8", single: "#bc8edd" },
-};
-const RANGES = [[7, "7 Days"], [14, "14 Days"], [30, "30 Days"], [60, "60 Days"], [90, "90 Days"], [0, "All Time"], [-1, "Custom"]];
+const DEFAULT_COLORS = { album: "#e0b766", ep: "#6ec6d8", single: "#bc8edd" };
+const RANGES = [[7, "Last 7 days"], [14, "Last 14 days"], [30, "Last 30 days"], [60, "Last 60 days"], [90, "Last 90 days"], [0, "All time"], [-1, "Custom dates"]];
+const RELEASE_SORTS = [["newest", "Newest first"], ["oldest", "Oldest first"]];
 const ALBUM_SORTS = [
   ["shuffle", "Shuffled"], ["name-asc", "Album A–Z"], ["name-desc", "Album Z–A"], ["artist-asc", "Artist A–Z"],
   ["artist-desc", "Artist Z–A"], ["date-desc", "Newest first"], ["date-asc", "Oldest first"],
@@ -21,20 +19,23 @@ const ALBUM_SORTS = [
 const ARTIST_SORTS = [["shuffle", "Shuffled"], ["name-asc", "Artist A–Z"], ["name-desc", "Artist Z–A"]];
 const MODES = {
   albums: { label: "Albums", search: "Search albums or artists…", random: "Random Album" },
-  artists: { label: "Artists", search: "Search followed artists…", random: "Random Artist" },
-  discover: { label: "Discover", search: "Search unsaved releases or artists…", random: "Random Album" },
+  artists: { label: "Artists", search: "Search artists…", random: "Random Artist" },
+  discover: { label: "Discover", search: "Search albums or artists…", random: "Random Album" },
 };
-const GROUP_MODES = [["date", "Day-by-Day Timeline"], ["date_type", "Day-by-Day with Type Subgroups"], ["type", "By Release Type (Albums, EPs, Singles)"]];
-const GROUP_ORDERS = [["artist", "Artist Name (A-Z)"], ["album-group", "Album Type → Artist Name"], ["time", "Chronological (Time)"]];
-const ARTIST_FILTERS = [
-  ["all", "All"], ["saved", "✓ In Library"], ["album", "Albums"], ["ep", "EPs"], ["single", "Singles"], ["has_editions", "⚡ Alternative Editions"],
-];
+const GROUP_MODES = [["date", "Day"], ["date_type", "Day, split by type"], ["type", "Type (albums, EPs, singles)"]];
+const GROUP_ORDERS = [["artist", "Artist A–Z"], ["album-group", "Type, then artist A–Z"], ["time", "Release date"]];
+const ARTIST_FILTERS = [["all", "All"], ["album", "Albums"], ["ep", "EPs"], ["single", "Singles"], ["saved", "In Library"], ["has_editions", "Editions"]];
 
 const ICONS = {
   check: '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M15.53 2.47a.75.75 0 0 1 0 1.06L4.907 14.153.47 9.716a.75.75 0 0 1 1.06-1.06l3.377 3.376L14.47 2.47a.75.75 0 0 1 1.06 0z"/></svg>',
-  bolt: '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
-  gear: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>',
-  chevron: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>',
+  back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>',
+  disc: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5zm0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1z"/></svg>',
+  external: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>',
+  person: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>',
+  previous: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>',
+  search: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
+  gear: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>',
+  next: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>',
   shuffle: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 6.8l.7-.8C4.1 4.7 2.5 4 .9 4v1c1.3 0 2.6.6 3.5 1.6l.1.2zm7.5 4.7c-1.2 0-2.3-.5-3.2-1.3l-.6.8c1 1 2.4 1.5 3.8 1.5V14l3.5-2-3.5-2v1.5zm0-6V7l3.5-2L12 3v1.5c-1.6 0-3.2.7-4.2 2l-3.4 3.9c-.9 1-2.2 1.6-3.5 1.6v1c1.6 0 3.2-.7 4.2-2l3.4-3.9c.9-1 2.2-1.6 3.5-1.6z"/></svg>',
 };
 
@@ -51,8 +52,13 @@ const LIBRARY_ICONS = {
 };
 
 const WEEKDAY_FORMAT = new Intl.DateTimeFormat("en-US", { weekday: "long" });
+const SHORT_DAY_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 const FULL_DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" });
-const SYNC_DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const CARD_DAY_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const CARD_DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const CARD_MONTH_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+const HOVER_OPEN_MS = 250;
+const HOVER_CLOSE_MS = 200;
 
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -98,13 +104,14 @@ const state = loadState();
 const queries = { albums: "", artists: "", discover: "", artist: "", releases: "" };
 const artistHistory = { stack: [], index: -1 };
 let meta = { library: { albums: 0, artists: 0 }, releases: { count: 0, settings: {} } };
-let colors = DEFAULT_COLORS;
+let colors = { library: DEFAULT_COLORS, releases: DEFAULT_COLORS };
 let feed = null;
 let currentLoad = null;
 let pendingRestore = null;
 let lastPick = null;
 let openMenu = null;
 let openMenuOwner = null;
+let hoverTimer = null;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -118,6 +125,7 @@ function el(tag, className, text) {
 
 function button(className, label, onClick, icon) {
   const node = el("button", className);
+  node.type = "button";
   if (icon) node.innerHTML = icon;
   node.append(label);
   node.addEventListener("click", onClick);
@@ -140,33 +148,68 @@ function spotifyLink(uri) {
   return id ? `https://open.spotify.com/${kind}/${id}` : "";
 }
 
-function contrastColor(hex) {
-  const value = parseInt(hex.slice(1), 16);
-  const yiq = (((value >> 16) & 255) * 299 + ((value >> 8) & 255) * 587 + (value & 255) * 114) / 1000;
-  return yiq >= 128 ? "#000000" : "#ffffff";
+function iconButton(label, icon, onClick) {
+  const node = button("rl-icon-btn", "", onClick, icon);
+  node.title = label;
+  node.setAttribute("aria-label", label);
+  return node;
 }
 
-function typeBadge(type, palette) {
-  const badge = el("span", "rl-type-badge", TYPE_LABELS[type]);
-  badge.style.backgroundColor = palette[type];
-  badge.style.color = contrastColor(palette[type]);
-  return badge;
+function typeDot(type, palette) {
+  const dot = el("span", "rl-dot");
+  dot.style.background = palette[type];
+  return dot;
 }
 
-function syncedSuffix(syncedAt) {
-  return syncedAt ? ` · synced ${SYNC_DATE_FORMAT.format(new Date(syncedAt))}` : "";
+// Buttons of which several can be on; counts (by key) are filled in later through setCounts
+function segments(options, isOn, onToggle) {
+  const node = el("div", "rl-seg");
+  const counts = {};
+  for (const [key, label] of options) {
+    const item = button("", label, () => onToggle(key));
+    item.setAttribute("aria-pressed", isOn(key));
+    counts[key] = item.appendChild(el("span", "rl-count"));
+    node.appendChild(item);
+  }
+  node.setCounts = (values = {}) => {
+    for (const key in counts) counts[key].textContent = values[key] || 0;
+  };
+  return node;
 }
 
-// Same headings as Release List: Today, Yesterday, a weekday within the last week, then the full date
+function chip(label, on, onClick, icon) {
+  const node = button("rl-chip", label, onClick, icon);
+  node.setAttribute("aria-pressed", on);
+  return node;
+}
+
+function syncedAgo(syncedAt) {
+  if (!syncedAt) return "";
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(syncedAt)) / 60000));
+  const ago = minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : minutes < 48 * 60 ? `${Math.round(minutes / 60)} h ago` : `${Math.round(minutes / 1440)} days ago`;
+  return ` · synced ${ago}`;
+}
+
+// "2026-11-28" reads "Nov 28" this year and "Nov 28, 2025" otherwise; a year or month alone stays one
+function formatCardDate(date) {
+  const [, year, month, day] = String(date || "").match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/) || [];
+  if (!month) return year || "";
+  const time = Date.UTC(Number(year), Number(month) - 1, Number(day || 1));
+  const format = !day ? CARD_MONTH_FORMAT : Number(year) === new Date().getFullYear() ? CARD_DAY_FORMAT : CARD_DATE_FORMAT;
+  return format.format(time);
+}
+
+// Same headings as Release List: Today, Yesterday and a weekday within the last week with the date, then the full date
 function dayHeader(dateStr) {
   const [year, month = 1, day = 1] = dateStr.split("-").map(Number);
   if (!year) return "Unknown date";
   const target = new Date(year, month - 1, day);
   const now = new Date();
   const diffDays = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - target) / DAY_MS);
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays > 1 && diffDays <= 6) return WEEKDAY_FORMAT.format(target);
+  const short = SHORT_DAY_FORMAT.format(target);
+  if (diffDays === 0) return `Today, ${short}`;
+  if (diffDays === 1) return `Yesterday, ${short}`;
+  if (diffDays > 1 && diffDays <= 6) return `${WEEKDAY_FORMAT.format(target)}, ${short}`;
   return FULL_DATE_FORMAT.format(target);
 }
 
@@ -179,22 +222,43 @@ function debounce(fn) {
 }
 
 function searchInput(key, placeholder, onChange) {
-  const input = el("input", "rl-search");
-  input.type = "search";
+  const box = el("div", "rl-search");
+  box.innerHTML = ICONS.search;
+  const input = el("input");
+  input.type = "text";
+  input.inputMode = "search";
+  input.enterKeyHint = "search";
   input.placeholder = placeholder;
+  input.setAttribute("aria-label", placeholder);
   input.autocomplete = "off";
   input.value = queries[key];
-  input.addEventListener("input", debounce(() => {
+  const apply = () => {
+    if (queries[key] === input.value) return;
     queries[key] = input.value;
     onChange();
-  }));
-  return input;
+  };
+  const clear = button("", "✕", () => {
+    input.value = "";
+    clear.hidden = true;
+    apply();
+    input.focus();
+  });
+  clear.setAttribute("aria-label", "Clear search");
+  clear.hidden = !input.value;
+  input.addEventListener("input", () => (clear.hidden = !input.value));
+  input.addEventListener("input", debounce(apply));
+  box.append(input, clear);
+  box.setPlaceholder = (text) => {
+    input.placeholder = text;
+    input.setAttribute("aria-label", text);
+  };
+  return box;
 }
 
-function sortSelect(options, value, onChange) {
-  const select = el("select", "rl-sort");
-  select.setAttribute("aria-label", "Sort");
-  for (const [key, label] of options) select.add(new Option(label, key));
+function selectBox(label, options, value, onChange) {
+  const select = el("select", "rl-select");
+  select.setAttribute("aria-label", label);
+  for (const [key, text] of options) select.add(new Option(text, key));
   select.value = value;
   select.addEventListener("change", () => onChange(select.value));
   return select;
@@ -217,30 +281,41 @@ function artwork(item, className) {
   return wrapper;
 }
 
-function closeEditionMenu() {
+function closeMenu() {
+  clearTimeout(hoverTimer);
   openMenu?.remove();
   openMenu = null;
+  openMenuOwner?.setAttribute("aria-expanded", "false");
   openMenuOwner = null;
 }
 
-function toggleMenu(card, owner, className, rows) {
-  const wasOpenHere = openMenuOwner === owner;
-  closeEditionMenu();
-  if (wasOpenHere) return;
-  openMenu = el("div", className);
+// Menus sit on the page, next to what opened them; on phones they are a sheet above the tab bar
+function showMenu(owner, rows) {
+  closeMenu();
+  openMenu = el("div", "rl-menu");
   openMenu.append(...rows);
   openMenuOwner = owner;
-  card.appendChild(openMenu);
+  owner.setAttribute("aria-expanded", "true");
+  document.body.appendChild(openMenu);
+  if (matchMedia("(max-width: 599px)").matches) return;
+  const at = owner.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = openMenu;
+  const below = at.bottom + 6 + height <= innerHeight - 8 || at.top < height + 6;
+  openMenu.style.top = `${Math.max(8, below ? at.bottom + 6 : at.top - height - 6)}px`;
+  openMenu.style.left = `${Math.max(8, Math.min(at.left, innerWidth - width - 8))}px`;
 }
 
-function toggleEditionMenu(card, owner, album) {
-  const rows = album.editions.map((edition) => {
-    const row = el("a", "rl-edition-item");
+function editionRows(album) {
+  return album.editions.map((edition) => {
+    const row = el("a", "rl-menu-item" + (edition.uri === album.uri ? " current" : ""));
     row.href = spotifyLink(edition.uri);
-    row.append(el("span", "", edition.name), el("span", "", edition.isSaved ? "✓" : ""));
+    const text = el("span", "rl-menu-text", edition.name);
+    const tracks = edition.trackCount > 0 ? `${edition.trackCount} ${edition.trackCount === 1 ? "track" : "tracks"}` : "";
+    text.appendChild(el("span", "rl-sub", [tracks, String(edition.releaseDate || "").slice(0, 4)].filter(Boolean).join(" · ")));
+    row.appendChild(text);
+    if (edition.isSaved) row.insertAdjacentHTML("beforeend", ICONS.check);
     return row;
   });
-  toggleMenu(card, owner, "rl-edition-menu", rows);
 }
 
 function libraryIcon(code) {
@@ -262,89 +337,122 @@ function libraryLink(link, className, text) {
     a.target = "_blank";
     a.rel = "noopener";
   }
-  a.title = link.title;
   a.setAttribute("aria-label", link.title);
   if (text) a.append(text);
   a.appendChild(libraryIcon(link.code));
   return a;
 }
 
-// Badges the server matched: icons for the libraries that have the album, and for one Navidrome doesn't have, a
-// "not sure" link to a possible match and a ↓ to download it (▾ lists the other downloaders)
-function libraryBadges(card, badges) {
-  const box = el("div", "rl-lib-badges");
-  if (badges.have) {
-    const owned = el("span", "rl-lib-pill");
-    for (const link of badges.have) owned.appendChild(libraryLink(link));
-    box.appendChild(owned);
+// Badges the server matched, in one strip: icons for the libraries that have the album, and for one Navidrome doesn't
+// have, a "not sure" link to a possible match and a ↓ to download it. Resting the mouse on the strip, or a first tap,
+// lists every link with what it does.
+function libraryBadges(badges) {
+  const strip = el("span", "rl-lib-pill");
+  if (!badges.have && !badges.maybe) strip.classList.add("rl-lib-missing");
+  if (!badges.have && badges.maybe) strip.classList.add("rl-lib-unsure");
+  const add = (...links) => {
+    if (strip.childElementCount) strip.appendChild(el("span", "rl-lib-sep"));
+    strip.append(...links);
+  };
+  if (badges.have) add(...badges.have.map((link) => libraryLink(link)));
+  if (badges.maybe) {
+    const link = libraryLink(badges.maybe, "rl-lib-maybe");
+    link.append("?");
+    add(link);
   }
-  if (badges.maybe || badges.get) {
-    const get = el("span", "rl-lib-pill rl-lib-get");
-    if (badges.maybe) get.appendChild(libraryLink(badges.maybe, "rl-lib-maybe")).append("?");
-    if (badges.get) {
-      get.appendChild(libraryLink(badges.get[0], "", "↓"));
-      if (badges.get.length > 1) {
-        const more = button("rl-lib-more", "▾", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const rows = badges.get.slice(1).map((link) => {
-            const row = libraryLink(link, "rl-edition-item rl-lib-menu-item");
-            row.appendChild(el("span", "", link.title));
-            return row;
-          });
-          toggleMenu(card, more, "rl-edition-menu rl-lib-menu", rows);
-        });
-        more.title = "Other downloaders";
-        get.appendChild(more);
-      }
-    }
-    box.appendChild(get);
-  }
-  return box;
+  if (badges.get) add(libraryLink(badges.get[0], "rl-lib-get", "↓"));
+
+  const rows = () =>
+    [...(badges.have || []), ...(badges.maybe ? [badges.maybe] : []), ...(badges.get || [])].map((link) => {
+      const row = libraryLink(link, "rl-menu-item");
+      row.appendChild(el("span", "rl-menu-text", link.title));
+      row.addEventListener("click", closeMenu);
+      return row;
+    });
+  let touch = false;
+  strip.addEventListener("pointerdown", (e) => (touch = e.pointerType !== "mouse"), true);
+  strip.addEventListener("click", (e) => {
+    if (!touch) return closeMenu();
+    touch = false;
+    e.preventDefault();
+    e.stopPropagation();
+    if (openMenuOwner === strip) closeMenu();
+    else showMenu(strip, rows());
+  }, true);
+  strip.addEventListener("pointerenter", (e) => {
+    if (e.pointerType !== "mouse" || openMenuOwner === strip) return clearTimeout(hoverTimer);
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => {
+      showMenu(strip, rows());
+      openMenu.addEventListener("pointerenter", () => clearTimeout(hoverTimer));
+      openMenu.addEventListener("pointerleave", leave);
+    }, HOVER_OPEN_MS);
+  });
+  const leave = (e) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(closeMenu, HOVER_CLOSE_MS);
+  };
+  strip.addEventListener("pointerleave", leave);
+  strip.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown") return;
+    e.preventDefault();
+    showMenu(strip, rows());
+    openMenu.querySelector("a[href]")?.focus();
+  });
+  return strip;
 }
 
-function albumCard(album, palette) {
-  const card = el("div", "rl-card");
+// compact: a small row without the date, for singles under a day's albums. showSaved: off in Albums, where every
+// album is saved.
+function albumCard(album, palette, { compact = false, showSaved = true, date = formatCardDate(album.releaseDate) } = {}) {
+  const card = el("div", "rl-card" + (compact ? " rl-single" : ""));
   const link = spotifyLink(album.uri);
 
-  const art = artwork(album, "rl-card-artwork-wrapper");
-  if (album.isSaved) {
-    const badge = el("div", "rl-in-library-badge");
-    badge.title = "In your Library";
-    badge.innerHTML = ICONS.check;
-    art.appendChild(badge);
+  // lbm-small-cover keeps the Library Badges userscript's icons small enough for this cover
+  const art = artwork(album, "rl-card-artwork-wrapper" + (compact ? " lbm-small-cover" : ""));
+  let saved = null;
+  if (album.isSaved && showSaved) {
+    saved = el("div", "rl-in-library-badge");
+    saved.title = "In Your Library";
+    saved.innerHTML = ICONS.check;
   }
 
+  const text = el("div", "rl-card-text");
   const title = el("a", "rl-card-title", album.name);
   title.href = link;
   title.title = album.name;
 
-  const artistRow = el("div", "rl-card-artist-row");
+  const artistRow = el("div", "rl-card-byline");
   const artistLink = spotifyLink(album.artistUri);
   const artist = el(artistLink ? "a" : "span", "rl-card-artist", album.artist);
   if (artistLink) artist.href = artistLink;
   artistRow.appendChild(artist);
   if (album.editions) {
-    const badge = button(
-      "rl-edition-badge" + (album.hasUpgradeAvailable ? " upgrade" : ""),
-      album.hasUpgradeAvailable ? "Deluxe" : `${album.editions.length} Eds ▾`,
-      (e) => {
-        e.stopPropagation();
-        toggleEditionMenu(card, badge, album);
-      },
-      ICONS.bolt
-    );
+    const badge = button("rl-edition-badge", `${album.editions.length} editions`, (e) => {
+      e.stopPropagation();
+      if (openMenuOwner === badge) closeMenu();
+      else showMenu(badge, editionRows(album));
+    });
+    badge.setAttribute("aria-expanded", "false");
+    if (album.hasUpgradeAvailable) badge.title = "There's a fuller edition than the one you saved";
     artistRow.appendChild(badge);
   }
+  text.append(title, artistRow);
 
-  const meta = el("div", "rl-card-meta");
-  const left = el("div", "rl-card-meta-left");
-  left.appendChild(typeBadge(album.type, palette));
-  if (album.trackCount > 1) left.appendChild(el("span", "rl-card-tracks", `${album.trackCount} tracks`));
-  meta.append(left, el("span", "rl-card-date", album.releaseDate));
+  if (!compact) {
+    const meta = el("div", "rl-card-meta");
+    const label = el("span", "", [TYPE_NAMES[album.type], date].filter(Boolean).join(" · "));
+    if (album.trackCount > 1) label.appendChild(el("span", "rl-card-tracks", ` · ${album.trackCount} tracks`));
+    meta.title = label.textContent;
+    meta.append(typeDot(album.type, palette), label);
+    text.appendChild(meta);
+    if (saved) art.appendChild(saved);
+  }
 
-  card.append(art, title, artistRow, meta);
-  if (album.badges && showBadges()) card.appendChild(libraryBadges(card, album.badges));
+  card.append(art, text);
+  if (compact && saved) card.appendChild(saved);
+  if (album.badges && showBadges()) card.appendChild(libraryBadges(album.badges));
   return card;
 }
 
@@ -353,7 +461,10 @@ function artistCard(artist) {
   const art = artwork(artist, "rl-card-artwork-wrapper avatar");
   art.href = "#/library/artist/" + artist.uri.split(":").pop();
   art.addEventListener("click", () => recordArtist(artist));
-  card.append(art, el("div", "rl-artist-name", artist.name), el("div", "rl-artist-label", "Artist"));
+  const name = el("a", "rl-artist-name", artist.name);
+  name.href = art.href;
+  name.addEventListener("click", () => recordArtist(artist));
+  card.append(art, name, el("div", "rl-artist-label", "Artist"));
   return card;
 }
 
@@ -363,10 +474,10 @@ function artistCard(artist) {
 // A restore reloads the feed in place after a sync: the old cards stay until the new ones
 // arrive, as many items as were loaded come back, and the scroll position is kept
 function startFeed(path, params, onPage) {
-  closeEditionMenu();
+  closeMenu();
   const restore = pendingRestore;
   pendingRestore = null;
-  if (!restore) grid.textContent = "";
+  if (!restore) showSkeletons();
   $("empty").hidden = true;
   feed = { path, params, onPage, offset: 0, done: false, loading: false, restore };
   loadMore();
@@ -382,18 +493,21 @@ async function loadMore() {
   try {
     data = await api(current.path, { ...current.params, offset: current.offset, limit });
   } catch {
-    if (current === feed && !restore) showEmpty("Could not reach the server.");
+    if (current === feed && !restore) {
+      if (current.offset === 0) grid.textContent = "";
+      showEmpty("Couldn't reach the server.", "Try again", () => currentLoad?.());
+    }
     return;
   }
   if (current !== feed) return;
 
   const first = current.offset === 0;
-  if (first && restore) grid.textContent = "";
+  if (first) grid.textContent = "";
   current.offset += data.items.length;
   current.done = data.items.length === 0 || current.offset >= data.total;
   current.loading = false;
   current.onPage(data, first);
-  if (first && data.total === 0) showEmpty(current.emptyText || "Nothing matches.");
+  if (first && data.total === 0) showEmpty(...(current.empty?.(data) || ["Nothing matches."]));
   if (restore && (current.done || current.offset >= restore.count)) {
     current.restore = null;
     window.scrollTo(0, restore.scrollY);
@@ -443,10 +557,23 @@ document.addEventListener("visibilitychange", () => {
   clearTimeout(syncRetry);
 });
 
-function showEmpty(text) {
-  $("empty").textContent = text;
-  $("empty").hidden = false;
+function showSkeletons() {
+  grid.textContent = "";
+  for (let i = 0; i < 12; i++) {
+    const card = el("div", "rl-skeleton");
+    card.append(el("div", "rl-card-artwork-wrapper"), el("div"), el("div"));
+    grid.appendChild(card);
+  }
 }
+
+function showEmpty(text, action, onAction) {
+  const empty = $("empty");
+  empty.textContent = "";
+  empty.appendChild(el("div", "", text));
+  if (action) empty.appendChild(button("rl-btn", action, onAction));
+  empty.hidden = false;
+}
+
 
 new IntersectionObserver((entries) => {
   if (entries.some((entry) => entry.isIntersecting)) loadMore();
@@ -455,68 +582,61 @@ new IntersectionObserver((entries) => {
 // ---------------------------------------------------------------------------
 // Random Library
 // ---------------------------------------------------------------------------
-function libraryHeader(subtitle) {
-  const header = el("div", "rl-header");
-  const titleBlock = el("div");
-  const titleRow = el("div", "rl-title-row");
-  const toggle = el("div", "rl-mode-toggle");
-  for (const [key, mode] of Object.entries(MODES)) {
-    toggle.appendChild(
-      button("rl-mode-btn" + (state.mode === key ? " active" : ""), mode.label, () => {
-        state.mode = key;
-        saveState();
-        artistHistory.stack = [];
-        artistHistory.index = -1;
-        if (location.hash === "#/library") render();
-        else location.hash = "#/library";
-      })
-    );
-  }
-  titleRow.append(el("div", "rl-title", "Random Library"), toggle);
-  titleBlock.append(titleRow, subtitle);
+function randomButton() {
+  return button("rl-btn", MODES[state.mode].random, () => randomPick(), state.mode === "artists" ? ICONS.person : ICONS.disc);
+}
 
-  const controls = el("div", "rl-controls");
-  controls.appendChild(button("rl-btn", MODES[state.mode].random, randomPick));
-  controls.appendChild(
-    button("rl-btn primary", "Shuffle", () => {
-      state.seed = newSeed();
-      state.sort[state.mode] = "shuffle";
-      saveState();
-      render();
-    }, ICONS.shuffle)
-  );
-  controls.appendChild(button("rl-btn", "Settings", openSettings, ICONS.gear));
-  header.append(titleBlock, controls);
-  return header;
+function settingsButton() {
+  return iconButton("Settings", ICONS.gear, () => openSettings());
+}
+
+function switchMode(mode) {
+  state.mode = mode;
+  saveState();
+  artistHistory.stack = [];
+  artistHistory.index = -1;
+  if (location.hash === "#/library") render();
+  else location.hash = "#/library";
 }
 
 function renderLibrary() {
   const mode = state.mode;
-  const subtitle = el("div", "rl-subtitle", "Loading…");
-  view.appendChild(libraryHeader(subtitle));
+  const header = el("div", "rl-row between rl-header");
+  const titleRow = el("div", "rl-row rl-title-row");
+  const modes = segments(Object.entries(MODES).map(([key, { label }]) => [key, label]), (key) => mode === key, switchMode);
+  titleRow.append(el("h1", "rl-title", "Random Library"), modes);
+  const controls = el("div", "rl-row rl-controls");
+  controls.append(
+    button("rl-btn primary", "Shuffle", () => {
+      state.seed = newSeed();
+      state.sort[mode] = "shuffle";
+      saveState();
+      render();
+    }, ICONS.shuffle),
+    randomButton(),
+    settingsButton()
+  );
+  header.append(titleRow, controls);
+  view.appendChild(header);
 
-  const typePills = {};
+  const count = el("span", "rl-sub");
+  count.setAttribute("role", "status");
+  let typeToggles = null;
+  let savedChip = null;
   if (mode === "discover") {
-    const pills = el("div", "rl-pills");
-    for (const type of RELEASE_TYPES) {
-      const pill = button("rl-filter-pill" + (state.discoverTypes.includes(type) ? " active" : ""), TYPE_PLURALS[type], () => {
-        const next = state.discoverTypes.includes(type) ? state.discoverTypes.filter((t) => t !== type) : [...state.discoverTypes, type];
-        if (next.length === 0) return;
-        state.discoverTypes = next;
-        saveState();
-        render();
-      });
-      typePills[type] = pill.appendChild(el("span", "rl-pill-count"));
-      pills.appendChild(pill);
-    }
-    const savedPill = button("rl-filter-pill saved" + (state.discoverSaved ? " active" : ""), "✓ In Library", () => {
-      state.discoverSaved = !state.discoverSaved;
+    typeToggles = segments(RELEASE_TYPES.map((type) => [type, TYPE_PLURALS[type]]), (type) => state.discoverTypes.includes(type), (type) => {
+      const next = state.discoverTypes.includes(type) ? state.discoverTypes.filter((t) => t !== type) : [...state.discoverTypes, type];
+      if (next.length === 0) return;
+      state.discoverTypes = next;
       saveState();
       render();
     });
-    typePills.saved = savedPill.appendChild(el("span", "rl-pill-count"));
-    pills.appendChild(savedPill);
-    view.appendChild(pills);
+    savedChip = chip("In Library", state.discoverSaved, () => {
+      state.discoverSaved = !state.discoverSaved;
+      saveState();
+      render();
+    }, ICONS.check);
+    savedChip.appendChild(el("span", "rl-count"));
   }
 
   const load = () => {
@@ -525,37 +645,50 @@ function renderLibrary() {
       params.types = state.discoverTypes.join(",");
       if (state.discoverSaved) params.saved = 1;
     }
-    const shuffled = state.sort[mode] === "shuffle" ? " shuffled" : "";
+    const noun = { albums: "album", artists: "artist", discover: state.discoverSaved ? "release" : "unsaved release" }[mode];
     startFeed(mode, params, (data, first) => {
       if (first) {
-        const noun = {
-          albums: "saved albums",
-          artists: "followed artists",
-          discover: state.discoverSaved ? "releases" : "releases not in your library",
-        }[mode];
-        subtitle.textContent = `${data.total} ${noun}${shuffled}${syncedSuffix(mode === "discover" ? meta.releases.syncedAt : meta.library.syncedAt)}`;
-        for (const key in typePills) typePills[key].textContent = data.counts?.[key] || 0;
+        const synced = mode === "discover" ? meta.releases.syncedAt : meta.library.syncedAt;
+        count.textContent = `${data.total.toLocaleString()} ${noun}${data.total === 1 ? "" : "s"}${syncedAgo(synced)}`;
+        typeToggles?.setCounts(data.counts);
+        if (savedChip) savedChip.lastChild.textContent = data.counts?.saved || 0;
       }
       const fragment = document.createDocumentFragment();
-      for (const item of data.items) fragment.appendChild(mode === "artists" ? artistCard(item) : albumCard(item, colors.library));
+      for (const item of data.items) fragment.appendChild(mode === "artists" ? artistCard(item) : albumCard(item, colors.library, { showSaved: mode !== "albums" }));
       grid.appendChild(fragment);
     });
-    const source = mode === "discover" ? meta.releases.count : meta.library[mode];
-    if (!source) feed.emptyText = `Nothing synced yet. Press Refresh in ${mode === "discover" ? "Release List" : "Random Library"} on the desktop.`;
+    feed.empty = () => {
+      const source = mode === "discover" ? meta.releases.count : meta.library[mode];
+      if (!source) return [`Nothing synced yet. Press Refresh in ${mode === "discover" ? "Release List" : "Random Library"} on the desktop.`];
+      if (queries[mode].trim()) return [`No ${noun}s match your search.`, "Clear search", () => clearSearch(mode)];
+      if (mode !== "discover") return null;
+      return [`No ${noun}s of these types.`, "Show all types", () => {
+        state.discoverTypes = [...RELEASE_TYPES];
+        saveState();
+        render();
+      }];
+    };
   };
 
-  const toolbar = el("div", "rl-toolbar");
+  const toolbar = el("div", "rl-row rl-filters");
   toolbar.append(
-    searchInput(mode, mode === "discover" && state.discoverSaved ? "Search releases or artists…" : MODES[mode].search, load),
-    sortSelect(mode === "artists" ? ARTIST_SORTS : ALBUM_SORTS, state.sort[mode], (value) => {
+    searchInput(mode, MODES[mode].search, load),
+    selectBox("Sort", mode === "artists" ? ARTIST_SORTS : ALBUM_SORTS, state.sort[mode], (value) => {
       state.sort[mode] = value;
       saveState();
       load();
-    })
+    }),
+    ...(typeToggles ? [typeToggles, savedChip] : []),
+    count
   );
   view.appendChild(toolbar);
   currentLoad = load;
   load();
+}
+
+function clearSearch(key) {
+  queries[key] = "";
+  render();
 }
 
 function recordArtist(artist) {
@@ -572,76 +705,84 @@ function stepArtist(delta) {
 
 function renderArtist(artistId) {
   const uri = "spotify:artist:" + artistId;
-  const subtitle = el("div", "rl-subtitle", "Loading…");
-  view.appendChild(libraryHeader(subtitle));
-
-  view.appendChild(
-    button("rl-back", "← Back to Artists", () => {
+  const header = el("div", "rl-row between rl-header");
+  const who = el("div", "rl-row rl-who");
+  const avatar = el("img", "rl-avatar");
+  avatar.alt = "";
+  const info = el("div", "rl-who-text");
+  const name = el("a", "rl-title");
+  name.href = spotifyLink(uri);
+  name.title = "Open in Spotify";
+  const count = el("div", "rl-sub", "Loading…");
+  count.setAttribute("role", "status");
+  info.append(name, count);
+  who.append(
+    iconButton("Back to artists", ICONS.back, () => {
       artistHistory.stack = [];
       artistHistory.index = -1;
       location.hash = "#/library";
-    })
+    }),
+    avatar,
+    info
   );
 
+  const controls = el("div", "rl-row rl-controls");
+  controls.appendChild(randomButton());
   if (artistHistory.stack.length > 1) {
-    const history = el("div", "rl-history");
-    const previous = button("rl-btn", "◀ Previous", () => stepArtist(-1));
-    const next = button("rl-btn", "Next ▶", () => stepArtist(1));
-    previous.disabled = artistHistory.index <= 0;
-    next.disabled = artistHistory.index >= artistHistory.stack.length - 1;
-    history.append(previous, `${artistHistory.index + 1} of ${artistHistory.stack.length}`, next);
-    view.appendChild(history);
+    const history = el("div", "rl-seg");
+    const step = (label, icon, delta) => {
+      const target = artistHistory.stack[artistHistory.index + delta];
+      const node = button("icon", "", () => stepArtist(delta), icon);
+      node.setAttribute("aria-label", label);
+      node.title = target ? `${label}: ${target.name}` : label;
+      node.disabled = !target;
+      return node;
+    };
+    history.append(step("Previous artist", ICONS.previous, -1), el("span", "label", `${artistHistory.index + 1} of ${artistHistory.stack.length}`), step("Next artist", ICONS.next, 1));
+    controls.appendChild(history);
   }
+  controls.appendChild(settingsButton());
+  header.append(who, controls);
+  view.appendChild(header);
 
-  const banner = el("div", "rl-banner");
-  const avatar = el("img", "rl-banner-avatar");
-  avatar.alt = "";
-  const info = el("div", "rl-banner-info");
-  const name = el("div", "rl-banner-name");
-  const available = el("div", "rl-subtitle");
-  info.append(name, available);
-  const artistPage = el("a", "rl-btn", "Artist Page");
-  artistPage.href = spotifyLink(uri);
-  banner.append(avatar, info, artistPage);
-  view.appendChild(banner);
-
-  const pillCounts = {};
-  const pills = el("div", "rl-pills");
+  const filters = el("div", "rl-row rl-filters");
+  const counts = {};
   for (const [key, label] of ARTIST_FILTERS) {
-    const pill = button(
-      "rl-filter-pill" + (key === "has_editions" ? " editions" : "") + (state.artistFilter === key ? " active" : ""),
-      label,
-      () => {
-        state.artistFilter = key;
-        saveState();
-        render();
-      }
-    );
-    pillCounts[key] = pill.appendChild(el("span", "rl-pill-count"));
-    pills.appendChild(pill);
+    const item = chip(label, state.artistFilter === key, () => {
+      state.artistFilter = key;
+      saveState();
+      render();
+    });
+    counts[key] = item.appendChild(el("span", "rl-count"));
+    filters.appendChild(item);
   }
-  view.appendChild(pills);
-
   const search = searchInput("artist", "Search releases…", () => load());
-  const toolbar = el("div", "rl-toolbar");
-  toolbar.appendChild(search);
-  view.appendChild(toolbar);
+  filters.appendChild(search);
+  view.appendChild(filters);
 
   const load = () => {
     startFeed("artist", { uri, filter: state.artistFilter, q: queries.artist }, (data, first) => {
       if (first) {
         name.textContent = data.artist.name;
+        name.insertAdjacentHTML("beforeend", ICONS.external);
         if (data.artist.imageUrl) avatar.src = data.artist.imageUrl;
-        available.textContent = `${data.counts.all} releases available`;
-        subtitle.textContent = `${data.counts.all} releases for ${data.artist.name}`;
-        search.placeholder = `Search in ${data.artist.name} releases…`;
-        for (const [key] of ARTIST_FILTERS) pillCounts[key].textContent = data.counts[key] || 0;
+        avatar.hidden = !data.artist.imageUrl;
+        count.textContent = releaseCount(data.counts.all);
+        search.setPlaceholder(`Search ${data.artist.name}…`);
+        for (const [key] of ARTIST_FILTERS) counts[key].textContent = data.counts[key] || 0;
       }
       const fragment = document.createDocumentFragment();
       for (const item of data.items) fragment.appendChild(albumCard(item, colors.library));
       grid.appendChild(fragment);
     });
-    feed.emptyText = "No releases found for this artist.";
+    feed.empty = (data) =>
+      data.counts?.all
+        ? ["No releases match your filters.", "Clear filters", () => {
+            state.artistFilter = "all";
+            saveState();
+            clearSearch("artist");
+          }]
+        : ["No releases found for this artist."];
   };
   currentLoad = load;
   load();
@@ -650,7 +791,9 @@ function renderArtist(artistId) {
 // Random Album and Random Release show the pick before leaving for Spotify
 async function randomPick() {
   if (state.mode === "artists") {
-    const data = await api("random", { kind: "artist" }).catch(() => null);
+    // With an artist open, the pick comes from all of them
+    const q = location.hash.startsWith("#/library/artist/") ? "" : queries.artists;
+    const data = await api("random", { kind: "artist", q }).catch(() => null);
     if (!data) return;
     recordArtist(data.artist);
     location.hash = "#/library/artist/" + data.artist.uri.split(":").pop();
@@ -658,8 +801,8 @@ async function randomPick() {
   }
   lastPick =
     state.mode === "discover"
-      ? { kind: "discover", types: state.discoverTypes.join(","), ...(state.discoverSaved ? { saved: 1 } : {}) }
-      : { kind: "album" };
+      ? { kind: "discover", q: queries.discover, types: state.discoverTypes.join(","), ...(state.discoverSaved ? { saved: 1 } : {}) }
+      : { kind: "album", q: queries.albums };
   showPick();
 }
 
@@ -679,6 +822,7 @@ async function showPick() {
   $("pickArtist").textContent = album.artist + (album.releaseDate ? " · " + album.releaseDate.slice(0, 4) : "");
   $("pickOpen").href = spotifyLink(album.uri);
   $("pickModal").hidden = false;
+  showModal();
 }
 
 // ---------------------------------------------------------------------------
@@ -705,10 +849,11 @@ function releaseCount(count) {
   return count === 1 ? "1 release" : `${count || 0} releases`;
 }
 
-function chipRow(label) {
-  const row = el("div", "rl-chip-row");
-  row.appendChild(el("span", "rl-chip-label", label));
-  return row;
+// "2 albums · 1 EP · 5 singles"
+function typeSummary(counts) {
+  return RELEASE_TYPES.filter((type) => counts[type])
+    .map((type) => `${counts[type]} ${type === "ep" ? "EP" : type}${counts[type] === 1 ? "" : "s"}`)
+    .join(" · ");
 }
 
 function renderReleases() {
@@ -719,55 +864,42 @@ function renderReleases() {
     render();
   };
 
-  const header = el("div", "rl-header");
-  const titleBlock = el("div");
-  const subtitle = el("div", "rl-subtitle", "Loading…");
-  titleBlock.append(el("div", "rl-title", "Release List"), subtitle);
-  const controls = el("div", "rl-controls");
-  controls.appendChild(button("rl-btn", "Settings", openSettings, ICONS.gear));
-  header.append(titleBlock, controls);
+  const header = el("div", "rl-row between rl-header");
+  const titleRow = el("div", "rl-row rl-title-row");
+  const subtitle = el("span", "rl-sub", "Loading…");
+  subtitle.setAttribute("role", "status");
+  titleRow.append(el("h1", "rl-title", "Release List"), subtitle);
+  header.append(titleRow, settingsButton());
   view.appendChild(header);
 
-  const panel = el("div", "rl-panel");
-  const toolbar = el("div", "rl-toolbar");
-  toolbar.append(
-    searchInput("releases", "Search releases by artist or title…", () => load()),
-    button("rl-btn", rel.sort === "oldest" ? "Oldest First ▾" : "Newest First ▾", () => update({ sort: rel.sort === "oldest" ? "newest" : "oldest" }))
+  const filters = el("div", "rl-row rl-filters");
+  filters.append(
+    searchInput("releases", "Search releases or artists…", () => load()),
+    selectBox("Range", RANGES, rel.days, (value) => update({ days: Number(value) }))
   );
-  panel.appendChild(toolbar);
-
-  const ranges = chipRow("Range:");
-  for (const [days, label] of RANGES) {
-    ranges.appendChild(button("rl-chip" + (rel.days === days ? " active" : ""), label, () => update({ days })));
-  }
-  panel.appendChild(ranges);
-
   if (rel.days === -1) {
-    const custom = chipRow("From:");
+    const custom = el("div", "rl-row rl-dates");
     for (const key of ["from", "to"]) {
       const input = el("input", "rl-date");
       input.type = "date";
       input.value = rel[key];
+      input.setAttribute("aria-label", key === "from" ? "From" : "To");
       input.addEventListener("change", () => update({ [key]: input.value }));
+      if (key === "to") custom.append("to");
       custom.appendChild(input);
-      if (key === "from") custom.appendChild(el("span", "rl-chip-label", "To:"));
     }
-    panel.appendChild(custom);
+    filters.appendChild(custom);
   }
-
-  const types = chipRow("Types:");
-  for (const type of RELEASE_TYPES) {
-    const active = rel.types.includes(type);
-    types.appendChild(
-      button("rl-chip" + (active ? " active" : ""), (active ? "✓ " : "") + TYPE_PLURALS[type], () => {
-        const next = active ? rel.types.filter((t) => t !== type) : [...rel.types, type];
-        if (next.length) update({ types: next });
-      })
-    );
-  }
-  types.appendChild(button("rl-chip saved" + (rel.saved ? " active" : ""), "✓ In Library", () => update({ saved: !rel.saved })));
-  panel.appendChild(types);
-  view.appendChild(panel);
+  const typeToggles = segments(RELEASE_TYPES.map((type) => [type, TYPE_PLURALS[type]]), (type) => rel.types.includes(type), (type) => {
+    const next = rel.types.includes(type) ? rel.types.filter((t) => t !== type) : [...rel.types, type];
+    if (next.length) update({ types: next });
+  });
+  filters.append(
+    selectBox("Sort", RELEASE_SORTS, rel.sort === "oldest" ? "oldest" : "newest", (sort) => update({ sort })),
+    typeToggles,
+    chip("In Library", rel.saved, () => update({ saved: !rel.saved }), ICONS.check)
+  );
+  view.appendChild(filters);
 
   // Upcoming releases sit above the feed; the in-library filter hides them since they cannot be saved yet
   const upcoming = el("section", "rl-upcoming");
@@ -781,24 +913,20 @@ function renderReleases() {
     upcoming.textContent = "";
     upcoming.hidden = !data.items.length;
     if (!data.items.length) return;
-    const header = el("button", "rl-upcoming-header" + (rel.upcomingCollapsed ? " collapsed" : ""));
-    const title = el("span", "rl-upcoming-title", "Coming Soon");
-    const chevron = el("span", "rl-upcoming-chevron");
-    chevron.innerHTML = ICONS.chevron;
-    title.appendChild(chevron);
-    header.append(title, el("span", "rl-group-count", releaseCount(data.items.length)));
-    header.title = rel.upcomingCollapsed ? "Show upcoming releases" : "Hide upcoming releases";
-    header.addEventListener("click", () => {
+    const header = el("div", "rl-day");
+    const toggle = button("rl-day-toggle" + (rel.upcomingCollapsed ? " collapsed" : ""), "Coming Soon", () => {
       rel.upcomingCollapsed = !rel.upcomingCollapsed;
       saveState();
       loadUpcoming();
     });
+    toggle.setAttribute("aria-expanded", !rel.upcomingCollapsed);
+    toggle.insertAdjacentHTML("beforeend", ICONS.next);
+    header.append(toggle, el("span", "", releaseCount(data.items.length)));
     upcoming.appendChild(header);
     if (rel.upcomingCollapsed) return;
     const cards = el("div", "rl-grid");
     for (const item of data.items) {
-      const card = albumCard({ ...item, releaseDate: `Out ${item.day || "soon"}` }, colors.releases);
-      cards.appendChild(card);
+      cards.appendChild(albumCard(item, colors.releases, { date: `Out ${formatCardDate(item.day) || "soon"}` }));
     }
     upcoming.appendChild(cards);
   };
@@ -814,39 +942,65 @@ function renderReleases() {
 
     let lastDate = null;
     let lastType = null;
+    let singles = null;
     startFeed("releases", params, (data, first) => {
-      if (first) subtitle.textContent = `${data.total} releases${syncedSuffix(meta.releases.syncedAt)}`;
+      if (first) {
+        subtitle.textContent = `${releaseCount(data.total)}${syncedAgo(meta.releases.syncedAt)}`;
+        typeToggles.setCounts(data.counts);
+      }
       const fragment = document.createDocumentFragment();
+      const heading = (title, summary) => {
+        const group = el("div", "rl-day sticky");
+        group.append(el("h2", "", title), el("span", "", summary));
+        fragment.appendChild(group);
+        singles = null;
+      };
       for (const item of data.items) {
         const counts = data.dayCounts[item.day] || {};
         if (data.group === "type") {
           // One section per release type, with no day headings
           if (item.type !== lastType) {
             lastType = item.type;
-            const group = el("div", "rl-group-header");
-            group.append(typeBadge(item.type, colors.releases), el("span", "rl-group-count", releaseCount(data.typeCounts[item.type])));
-            fragment.appendChild(group);
+            heading(TYPE_PLURALS[item.type], String(data.typeCounts[item.type] || 0));
           }
         } else {
           if (item.day !== lastDate) {
             lastDate = item.day;
             lastType = null;
-            const group = el("div", "rl-group-header", dayHeader(item.day));
-            group.appendChild(el("span", "rl-group-count", releaseCount(counts.total)));
-            fragment.appendChild(group);
+            heading(dayHeader(item.day), typeSummary(counts));
           }
           if (data.group === "date_type" && item.type !== lastType) {
             lastType = item.type;
-            const subgroup = el("div", "rl-subgroup-header");
-            subgroup.append(typeBadge(item.type, colors.releases), `(${counts[item.type] || 0})`);
+            const subgroup = el("div", "rl-subgroup");
+            subgroup.append(typeDot(item.type, colors.releases), `${TYPE_PLURALS[item.type]} (${counts[item.type] || 0})`);
             fragment.appendChild(subgroup);
           }
         }
-        fragment.appendChild(albumCard(item, colors.releases));
+        // Singles follow the albums and EPs as small rows, which the next page of results may continue
+        if (item.type !== "single") {
+          singles = null;
+          fragment.appendChild(albumCard(item, colors.releases));
+          continue;
+        }
+        if (!singles) singles = fragment.appendChild(el("div", "rl-singles"));
+        singles.appendChild(albumCard(item, colors.releases, { compact: true }));
       }
       grid.appendChild(fragment);
     });
-    if (!meta.releases.count) feed.emptyText = "Nothing synced yet. Press Refresh in Release List on the desktop.";
+    feed.empty = (data) => {
+      if (!meta.releases.count) return ["Nothing synced yet. Press Refresh in Release List on the desktop."];
+      if (!data.beyond?.total || rel.days === 0) {
+        return ["No releases match your filters.", "Clear filters", () => {
+          queries.releases = "";
+          update({ types: [...RELEASE_TYPES], saved: false });
+        }];
+      }
+      // The narrowest wider range that has something, or all time
+      const wider = rel.days > 0 && RANGES.find(([days]) => days > rel.days && data.beyond.newest >= rangeStart(days) && data.beyond.newest <= todayDay());
+      const [days, label] = wider || [0, "All time"];
+      const where = rel.days > 0 ? `in the last ${rel.days} days` : "between those dates";
+      return [`No releases ${where}. ${data.beyond.total} in all.`, `Show ${label.toLowerCase()}`, () => update({ days })];
+    };
   };
   currentLoad = load;
   load();
@@ -858,31 +1012,16 @@ function renderReleases() {
 function applyColors() {
   const custom = state.settings.colors;
   colors = {
-    library: { ...DEFAULT_COLORS.library, ...meta.library.groupColors, ...custom },
-    releases: { ...DEFAULT_COLORS.releases, ...meta.releases.settings?.groupColors, ...custom },
+    library: { ...DEFAULT_COLORS, ...meta.library.groupColors, ...custom },
+    releases: { ...DEFAULT_COLORS, ...meta.releases.settings?.groupColors, ...custom },
   };
 }
 
-function updateFilters(changes) {
-  Object.assign(state.rel, changes);
-  saveState();
-  render();
-}
-
-function settingsSection(title) {
-  const section = el("div", "rl-settings-section");
-  section.appendChild(el("div", "rl-settings-title", title));
-  return section;
-}
-
 function settingsSelect(label, options, key) {
-  const field = el("label", "rl-settings-field", label);
+  const field = el("label", "rl-field", label);
   const synced = meta.releases.settings?.[key] || options[0][0];
-  const select = el("select", "rl-sort");
-  for (const [value, text] of options) select.add(new Option(text, value));
-  select.value = state.settings[key] || synced;
-  select.addEventListener("change", () => {
-    state.settings[key] = select.value === synced ? null : select.value;
+  const select = selectBox(label, options, state.settings[key] || synced, (value) => {
+    state.settings[key] = value === synced ? null : value;
     saveState();
     render();
   });
@@ -890,127 +1029,119 @@ function settingsSelect(label, options, key) {
   return field;
 }
 
-function settingsRow(label, value) {
-  const row = el("label", "rl-settings-row");
-  row.append(label, value);
-  return row;
+function hint(text) {
+  return el("p", "rl-hint", text);
 }
 
 function syncedTime(value) {
   return value ? new Date(value).toLocaleString() : "never";
 }
 
-function openSettings() {
-  const card = $("settingsCard");
-  card.textContent = "";
-  card.appendChild(el("div", "rl-pick-title", "Settings"));
-
-  const general = settingsSection("General");
-  const range = el("label", "rl-settings-field", "Default Filter Range");
-  const rangeSelect = el("select", "rl-sort");
-  for (const [days, label] of RANGES) {
-    // Custom is picked from the range chips, where its dates are entered
-    if (days !== -1 || state.rel.days === -1) rangeSelect.add(new Option(label, days));
-  }
-  rangeSelect.value = state.rel.days;
-  rangeSelect.addEventListener("change", () => updateFilters({ days: Number(rangeSelect.value) }));
-  range.appendChild(rangeSelect);
-  const sorting = el("label", "rl-settings-field", "Release Date Sorting");
-  const sortingSelect = el("select", "rl-sort");
-  sortingSelect.add(new Option("Newest Releases First", "newest"));
-  sortingSelect.add(new Option("Oldest Releases First", "oldest"));
-  sortingSelect.value = state.rel.sort === "oldest" ? "oldest" : "newest";
-  sortingSelect.addEventListener("change", () => updateFilters({ sort: sortingSelect.value }));
-  sorting.appendChild(sortingSelect);
-  general.append(range, sorting, el("div", "rl-settings-note", "What Release List opens with on this device. The filter chips change the same values."));
-
-  const included = settingsSection("Included Release Types");
-  const includedRow = el("div", "rl-chip-row");
-  for (const type of RELEASE_TYPES) {
-    const active = state.rel.types.includes(type);
-    includedRow.appendChild(
-      button("rl-chip" + (active ? " active" : ""), (active ? "✓ " : "") + TYPE_PLURALS[type], () => {
-        const next = active ? state.rel.types.filter((t) => t !== type) : [...state.rel.types, type];
-        if (next.length === 0) return;
-        updateFilters({ types: next });
-        openSettings();
-      })
-    );
-  }
-  included.appendChild(includedRow);
-
-  const grouping = settingsSection("Feed Grouping");
-  grouping.append(
-    settingsSelect("Group Feed By:", GROUP_MODES, "groupBy"),
-    settingsSelect("Order Within Groups:", GROUP_ORDERS, "releasesOrder"),
-    el("div", "rl-settings-note", "Defaults follow the desktop app.")
-  );
-
-  const colorSection = settingsSection("Release Type Colors");
-  for (const type of RELEASE_TYPES) {
-    const picker = el("input", "rl-color-picker");
-    picker.type = "color";
-    picker.value = colors.releases[type];
-    const badge = el("span");
-    badge.appendChild(typeBadge(type, colors.releases));
-    picker.addEventListener("change", () => {
-      state.settings.colors = { ...colors.releases, [type]: picker.value };
+const SETTINGS_SECTIONS = {
+  Feed: () => [
+    settingsSelect("Group by", GROUP_MODES, "groupBy"),
+    settingsSelect("Order within a day", GROUP_ORDERS, "releasesOrder"),
+    hint("Follows the desktop app until you change it here. Albums always come before EPs, and singles last. Grouping by type keeps each type in date order."),
+    hint("The range, sort and types on Release List's filter bar are remembered on this device."),
+  ],
+  Colors: () => {
+    const changed = () => {
       saveState();
       applyColors();
       render();
-      openSettings();
+      openSettings("Colors");
+    };
+    const rows = RELEASE_TYPES.map((type) => {
+      const row = el("label", "rl-row");
+      const picker = el("input", "rl-color-picker");
+      picker.type = "color";
+      picker.value = colors.releases[type];
+      picker.addEventListener("change", () => {
+        state.settings.colors = { ...colors.releases, [type]: picker.value };
+        changed();
+      });
+      row.append(picker, typeDot(type, colors.releases), TYPE_PLURALS[type]);
+      return row;
     });
-    colorSection.appendChild(settingsRow(badge, picker));
-  }
-  const reset = button("rl-btn", "Use Synced Colors", () => {
-    state.settings.colors = null;
-    saveState();
-    applyColors();
-    render();
-    openSettings();
-  });
-  reset.disabled = !state.settings.colors;
-  colorSection.append(
-    reset,
-    el("div", "rl-settings-note", state.settings.colors ? "Using custom colors on this device." : "Following the colors set in the desktop apps.")
-  );
-
-  let badgeSection = null;
-  if (meta.badges?.enabled) {
-    badgeSection = settingsSection("Library Badges");
-    const field = el("label", "rl-settings-field", "Navidrome, Plex and Jellyfin Badges");
-    const select = el("select", "rl-sort");
-    select.add(new Option("Show", "on"));
-    select.add(new Option("Hide", "off"));
-    select.value = state.settings.badges ? "on" : "off";
-    select.addEventListener("change", () => {
-      state.settings.badges = select.value === "on";
-      saveState();
-      render();
+    const reset = button("rl-btn", "Use synced colors", () => {
+      state.settings.colors = null;
+      changed();
     });
-    field.appendChild(select);
-    const failed = meta.badges.failed?.length ? ` Could not reach ${meta.badges.failed.join(", ")} on the last update.` : "";
-    badgeSection.append(
-      field,
-      el("div", "rl-settings-note", `Marks albums that are in your libraries, with links to download the ones Navidrome doesn't have. Matched on the server, last updated ${syncedTime(meta.badges.builtAt)}.${failed}`)
+    reset.disabled = !state.settings.colors;
+    return [...rows, reset, hint(state.settings.colors ? "Using custom colors on this device." : "Following the colors set in the desktop apps.")];
+  },
+  "Library Badges": () => {
+    const field = el("label", "rl-field", "Navidrome, Plex and Jellyfin badges");
+    field.appendChild(
+      selectBox("Library badges", [["on", "Show"], ["off", "Hide"]], state.settings.badges ? "on" : "off", (value) => {
+        state.settings.badges = value === "on";
+        saveState();
+        render();
+      })
     );
+    const failed = meta.badges.failed?.length ? ` Could not reach ${meta.badges.failed.join(", ")} on the last update.` : "";
+    return [
+      field,
+      hint(`Marks albums that are in your libraries, with links to download the ones Navidrome doesn't have. Matched on the server, last updated ${syncedTime(meta.badges.builtAt)}.${failed}`),
+    ];
+  },
+  Status: () =>
+    [
+      ["Saved albums", meta.library.albums],
+      ["Followed artists", meta.library.artists],
+      ["Library synced", syncedTime(meta.library.syncedAt)],
+      ["Releases", meta.releases.count],
+      ["Releases synced", syncedTime(meta.releases.syncedAt)],
+      ["Server version", meta.version ? "v" + meta.version : "unknown"],
+    ].map(([label, value]) => {
+      const row = el("div", "rl-row between");
+      row.append(label, el("span", "rl-sub", String(value)));
+      return row;
+    }),
+};
+
+function openSettings(current = "Feed") {
+  const wasOpen = !$("settingsModal").hidden;
+  const box = $("settingsWindow");
+  box.textContent = "";
+  const head = el("div", "rl-window-head");
+  const close = button("rl-icon-btn", "✕", closeModals);
+  close.setAttribute("aria-label", "Close");
+  head.append(el("h2", "", "Settings"), close);
+  const main = el("div", "rl-window-main");
+  const nav = el("nav", "rl-window-nav");
+  for (const name of Object.keys(SETTINGS_SECTIONS)) {
+    if (name === "Library Badges" && !meta.badges?.enabled) continue;
+    const item = button("", name, () => openSettings(name));
+    item.setAttribute("aria-current", name === current);
+    nav.appendChild(item);
   }
-
-  const status = settingsSection("Library Status");
-  const rows = [
-    ["Saved albums", meta.library.albums],
-    ["Followed artists", meta.library.artists],
-    ["Library synced", syncedTime(meta.library.syncedAt)],
-    ["Releases", meta.releases.count],
-    ["Releases synced", syncedTime(meta.releases.syncedAt)],
-    ["Server version", meta.version ? "v" + meta.version : "unknown"],
-  ];
-  for (const [label, value] of rows) status.appendChild(settingsRow(label, el("span", "rl-settings-value", String(value))));
-
-  const footer = el("div", "rl-pick-actions");
-  footer.appendChild(button("rl-btn primary", "Done", () => ($("settingsModal").hidden = true)));
-  card.append(general, grouping, included, colorSection, ...(badgeSection ? [badgeSection] : []), status, footer);
+  const body = el("div", "rl-window-body");
+  body.append(...SETTINGS_SECTIONS[current]());
+  main.append(nav, body);
+  box.append(head, main);
   $("settingsModal").hidden = false;
+  if (wasOpen) nav.querySelector('[aria-current="true"]').focus({ preventScroll: true });
+  else showModal();
+}
+
+// Focus moves into an open window, stays there, and goes back to what opened it
+let modalOpener = null;
+
+function openModal() {
+  return [$("pickModal"), $("settingsModal")].find((modal) => !modal.hidden);
+}
+
+function showModal() {
+  modalOpener ||= document.activeElement;
+  openModal()?.querySelector("a[href], button")?.focus({ preventScroll: true });
+}
+
+function closeModals() {
+  $("pickModal").hidden = true;
+  $("settingsModal").hidden = true;
+  modalOpener?.focus?.({ preventScroll: true });
+  modalOpener = null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1033,19 +1164,36 @@ window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
   render();
 });
-document.addEventListener("click", (e) => {
-  if (openMenu && !e.target.closest(".rl-edition-menu, .rl-edition-badge, .rl-lib-more")) closeEditionMenu();
-});
+document.addEventListener("pointerdown", (e) => {
+  if (openMenu && !openMenu.contains(e.target) && !openMenuOwner.contains(e.target)) closeMenu();
+}, true);
+addEventListener("scroll", () => {
+  // A phone's sheet stays; a menu beside a card would be left behind
+  if (openMenu?.style.top) closeMenu();
+}, { passive: true });
+addEventListener("resize", closeMenu);
 $("pickAgain").addEventListener("click", showPick);
 for (const modal of [$("pickModal"), $("settingsModal")]) {
   modal.addEventListener("click", (e) => {
-    if (e.target === e.currentTarget) modal.hidden = true;
+    if (e.target === e.currentTarget) closeModals();
   });
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  $("pickModal").hidden = true;
-  $("settingsModal").hidden = true;
+  if (e.key === "Escape") {
+    const owner = openMenuOwner;
+    if (!openMenu) return closeModals();
+    const inside = openMenu.contains(document.activeElement);
+    closeMenu();
+    if (inside) (owner.matches("button") ? owner : owner.querySelector("a"))?.focus({ preventScroll: true });
+    return;
+  }
+  const modal = e.key === "Tab" && openModal();
+  if (!modal) return;
+  const stops = [...modal.querySelectorAll("a[href], button, select, input")].filter((node) => !node.disabled && node.offsetParent);
+  const edge = e.shiftKey ? stops[0] : stops[stops.length - 1];
+  if (document.activeElement !== edge && modal.contains(document.activeElement)) return;
+  e.preventDefault();
+  (e.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
 });
 
 api("meta")

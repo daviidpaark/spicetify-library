@@ -5,6 +5,23 @@ All notable changes to `spicetify-library` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.12] - 2026-11-30
+
+### Changed
+- **Design:** The page follows the redesigned Random Library and Release List apps: one primary button with Settings as an icon, search and filters on one line, types with counts, and a colored dot with the release type, date and track count below each cover. The default colors are Release List's for both tabs.
+- **Release List:** Days show their date and how many albums, EPs and singles they have. Albums come first, then EPs, and singles follow as compact rows.
+- **Artists:** The artist is the page's header, with their name linking to Spotify and the step arrows beside Random Artist.
+- **Editions:** The editions menu lists each version with its tracks, year and a ✓ when it's saved. Albums mode no longer marks every cover with a ✓.
+- **Library Badges:** Each cover has one strip instead of up to two. Resting the mouse on it, or tapping it, lists every link, which replaces the ▾ menu; on a touch screen the first tap opens the list instead of the link.
+- **Settings:** Sections are in a sidebar (tabs on phones). The default range, sort and types are gone from it, since the filter bar already remembers them.
+
+### Added
+- Grey placeholders while a page loads, and empty pages with a button that helps: clear the search or filters, or widen the range to one that has releases.
+- Menus and windows work with the keyboard, with a visible focus outline.
+
+### Fixed
+- Random Album and Random Artist pick from what the search shows.
+
 ## [0.1.11] - 2026-11-18
 
 ### Fixed

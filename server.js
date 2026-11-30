@@ -301,7 +301,9 @@ function getDiscover() {
       ...ranked[0].release,
       type: editions.some((e) => e.type === "album") ? "album" : ranked[0].release.type,
       isSaved,
-      editions: ranked.map(({ release }) => ({ uri: release.uri, name: release.name, isSaved: index.savedUris.has(release.uri) })),
+      editions: ranked.map(({ release }) => ({
+        uri: release.uri, name: release.name, releaseDate: release.releaseDate, trackCount: release.trackCount, isSaved: index.savedUris.has(release.uri),
+      })),
     });
   }
   index.discover = pool;
@@ -328,6 +330,7 @@ function getDiscography(artist) {
       name: album.name,
       imageUrl: album.imageUrl,
       releaseDate: album.releaseDate,
+      trackCount: album.trackCount,
       isDeluxe: info.isDeluxe,
       isRemaster: info.isRemaster,
       isSaved: index.savedUris.has(album.uri) || index.savedExactNames.has(`${artistKey}:${album.name.toLowerCase().trim()}`),
@@ -363,7 +366,7 @@ function getDiscography(artist) {
           isSaved: Boolean(savedEdition),
           hasUpgradeAvailable:
             hasEditions && Boolean(savedEdition) && !savedIsDeluxe && editions.some((e) => e.isDeluxe || e.isRemaster),
-          editions: hasEditions ? editions.map((e) => ({ uri: e.uri, name: e.name, isSaved: e.isSaved })) : undefined,
+          editions: hasEditions ? editions.map((e) => ({ uri: e.uri, name: e.name, releaseDate: e.releaseDate, trackCount: e.trackCount, isSaved: e.isSaved })) : undefined,
         },
         selected.name
       )
@@ -569,10 +572,10 @@ const QUERIES = {
       const byDate = (a, b) => (newestFirst ? -1 : 1) * a._day.localeCompare(b._day);
       const byType = (a, b) => RELEASE_TYPES.indexOf(a.type) - RELEASE_TYPES.indexOf(b.type);
       const byArtist = (a, b) => a.artist.localeCompare(b.artist);
-      // Release List only applies the order-within-groups setting to the plain day timeline;
-      // the type groupings keep the order of the synced catalog (the sort is stable)
-      const within = order === "artist" ? [byArtist] : order === "album-group" ? [byType, byArtist] : [];
-      const chain = group === "type" ? [byType, byDate] : group === "date_type" ? [byDate, byType] : [byDate, ...within];
+      // Albums come first, then EPs and singles. Release List only applies the order-within-a-day setting to the plain
+      // day timeline; the type groupings keep the order of the synced catalog (the sort is stable)
+      const within = order === "time" ? [] : [byArtist];
+      const chain = group === "type" ? [byType, byDate] : group === "date_type" ? [byDate, byType] : [byDate, byType, ...within];
       return [...index.items].sort((a, b) => {
         for (const compare of chain) {
           const diff = compare(a, b);
@@ -589,20 +592,22 @@ const QUERIES = {
     const to = params.get("to") || "";
     const matcher = createMatcher(params.get("q"));
 
-    const list = ordered.filter(
-      (r) =>
-        types.has(r.type) &&
-        (!from || r._day >= from) &&
-        (!to || (r._day !== "" && r._day <= to)) &&
-        (!onlySaved || index.savedUris.has(r.uri)) &&
-        (!matcher || matcher(r))
-    );
+    const inRange = (r) => (!from || r._day >= from) && (!to || (r._day !== "" && r._day <= to));
+    const matching = ordered.filter((r) => (!onlySaved || index.savedUris.has(r.uri)) && (!matcher || matcher(r)));
+    const ranged = matching.filter(inRange);
+    const list = ranged.filter((r) => types.has(r.type));
 
     const result = page(list, params, (r) => ({ ...publicAlbum(r, index.savedUris.has(r.uri)), day: r._day }));
     // Day and type totals for the headings of the days on this page
     const wanted = new Set(result.items.map((r) => r.day));
     result.group = group;
     result.typeCounts = countTypes(list);
+    // What the type toggles show, and for an empty range how many releases lie outside it and how recent they are
+    result.counts = countTypes(ranged);
+    if (list.length === 0) {
+      const beyond = matching.filter((r) => types.has(r.type));
+      result.beyond = { total: beyond.length, newest: beyond.reduce((max, r) => (r._day > max ? r._day : max), "") };
+    }
     result.dayCounts = {};
     for (const r of list) {
       if (!wanted.has(r._day)) continue;
@@ -627,12 +632,18 @@ const QUERIES = {
 
   "/api/random": (params) => {
     const kind = params.get("kind");
-    if (kind === "artist") return index.artists.length ? { artist: publicArtist(pick(index.artists)) } : null;
+    // A pick comes from what the search shows
+    const matcher = createMatcher(params.get("q"));
+    const searched = (list) => (matcher ? list.filter(matcher) : list);
+    if (kind === "artist") {
+      const artists = searched(index.artists);
+      return artists.length ? { artist: publicArtist(pick(artists)) } : null;
+    }
     if (kind === "discover") {
       // Pick an artist first so a large discography is not favored, then one of their releases
       const types = typeSet(params);
       const byArtist = new Map();
-      for (const r of discoverPool(params).pool) {
+      for (const r of searched(discoverPool(params).pool)) {
         if (!types.has(r.type)) continue;
         const key = r.artistUri || r.artist;
         const list = byArtist.get(key);
@@ -643,7 +654,8 @@ const QUERIES = {
       const album = pick(pick([...byArtist.values()]));
       return { album: publicAlbum(album, album.isSaved) };
     }
-    return index.albums.length ? { album: publicAlbum(pick(index.albums), true) } : null;
+    const albums = searched(index.albums);
+    return albums.length ? { album: publicAlbum(pick(albums), true) } : null;
   },
 };
 

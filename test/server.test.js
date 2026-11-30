@@ -181,6 +181,7 @@ test("discover leaves out titles saved in any edition", async () => {
   assert.equal(data.items[1].editions.length, 2);
   assert.equal((await get(publicUrl, "/api/discover?types=album")).total, 3);
   assert.equal((await get(publicUrl, "/api/random?kind=discover&types=single")).album.name, "Brand New");
+  assert.equal((await fetch(publicUrl + "/api/random?kind=discover&types=single&q=nothing")).status, 404, "a pick comes from what the search shows");
 });
 
 test("discover includes saved titles with saved=1", async () => {
@@ -207,6 +208,10 @@ test("releases filter by range, type and library, with day counts", async () => 
   assert.equal(all.items[0].name, "Brand New");
   assert.equal(all.items[0].day, todayStr);
   assert.deepEqual(all.dayCounts[todayStr], { total: 1, single: 1 });
+  const albumsToday = await get(publicUrl, `/api/releases?types=album&from=${todayStr}`);
+  assert.deepEqual(albumsToday.counts, { single: 1 }, "type toggles count types that are off");
+  assert.deepEqual(albumsToday.beyond, { total: 6, newest: "2022-03-01" }, "an empty range says what lies outside it");
+  assert.equal(all.beyond, undefined);
 
   assert.equal((await get(publicUrl, "/api/releases?from=" + todayStr)).total, 1);
   assert.equal((await get(publicUrl, "/api/releases?to=2018-12-31")).total, 2, "a bare year falls inside a date range");
@@ -234,6 +239,12 @@ test("release grouping follows the synced setting unless the request overrides i
   assert.equal(byType.group, "type");
   assert.deepEqual(byType.items.map((r) => r.type), ["album", "album", "album", "album", "album", "album", "single"]);
   assert.equal(byType.items[0].releaseDate, "2022-03-01", "newest first inside a type");
+
+  // Albums come before singles inside a day, whatever the artist
+  const sameDay = (uri, type, artist) => ({ uri: `spotify:album:${uri}`, name: uri, artist, artistUri: "", imageUrl: "", type, releaseDate: "2020-05-05", trackCount: type === "album" ? 10 : 1 });
+  await put(syncUrl, "/api/releases", { ...RELEASES, items: [sameDay("s", "single", "Abe"), sameDay("b", "album", "Zed"), sameDay("a", "album", "Moe")] });
+  assert.deepEqual((await get(publicUrl, "/api/releases?group=date")).items.map((r) => r.artist), ["Moe", "Zed", "Abe"]);
+  await put(syncUrl, "/api/releases", RELEASES);
 
   assert.equal((await get(publicUrl, "/api/releases?group=nonsense&order=nonsense")).group, "date");
   assert.equal((await get(publicUrl, "/api/meta")).releases.settings.releasesOrder, "artist");

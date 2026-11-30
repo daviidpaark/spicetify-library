@@ -7,8 +7,8 @@ The two Spicetify apps push a snapshot of what they already have loaded. The web
 ## Features
 
 - **Random Library**: shuffled grid of saved albums, followed artists with their discographies, and a Discover mode for releases that are not in your library. Includes search, sorting, edition grouping, and random album and artist picks.
-- **Release List**: chronological releases from followed artists, grouped by day, with range, type, and In Library filters.
-- **Settings**: default filter range, release date sorting, included release types, feed grouping, order within groups, and release type colors follow the Spicetify apps by default and can be changed per device. Also shows what is stored on the server and when it was last synced.
+- **Release List**: chronological releases from followed artists, grouped by day with albums first and singles as compact rows, with range, type, and In Library filters.
+- **Settings**: the filter range, sorting and release types start from the Spicetify apps' and are remembered per device, like the feed grouping, order within a day and release type colors in Settings. Also shows what is stored on the server and when it was last synced.
 - **Library Badges**: optionally marks albums that are also in your Navidrome, Plex or Jellyfin library, with links to download the ones Navidrome doesn't have, like the [Library Badges](https://github.com/daviidpaark/library-badges) userscript but with no browser extension. See [Library Badges](#library-badges).
 - Pages load from the server on demand, so a large catalog stays fast on a phone.
 - Installable as an app: in Chrome on Android use **Install app** (or **Add to Home screen**) from the menu; in Safari on iOS use **Share → Add to Home Screen**. Installing needs the site served over HTTPS.
@@ -66,7 +66,7 @@ To build the image yourself, replace `image:` with `build: .` in a clone of this
 
 The server can mark albums that are also in your music libraries, so a phone without browser extensions gets the same icons as the [Library Badges](https://github.com/daviidpaark/library-badges) userscript. The server holds the logins and does the matching; pages only receive the resulting links, so no login ever reaches a browser. Badges are off until at least one library server is configured, and each device turns them on under **Settings → Library Badges**.
 
-Albums in a library get its icon in the cover's corner, linking to the album there. Albums Navidrome doesn't have get a **↓** to your chosen downloader (**▾** lists the others), and a **?** when Navidrome probably has them under another title or credit. Only music is matched, and the Spotify copy is left out because the In Library check already shows it.
+Albums in a library get its icon in the cover's corner, linking to the album there. Albums Navidrome doesn't have get a **↓** to your chosen downloader (resting the mouse on the icons, or tapping them, lists every link), and a **?** when Navidrome probably has them under another title or credit. Only music is matched, and the Spotify copy is left out because the In Library check already shows it.
 
 The server fetches every album list when it starts and every six hours, and checks each library's newest album every five minutes to pick up additions sooner. A server that can't be reached keeps its last list, and Settings names it.
 
@@ -88,7 +88,7 @@ Badges and their links show on both ports, so anyone who can open the read-only 
 
 1. Open **Settings** in Random Library or Release List inside Spotify.
 2. Enter the sync address, for example `http://192.168.1.100:8081`. The address is shared between the two apps.
-3. Press **Sync Now** (Random Library) or **Sync to Web Now** (Release List).
+3. Press **Sync now**.
 
 On another computer, enter the same address and the apps load what was pushed instead of syncing from Spotify again: Release List takes the server's catalog whenever it is newer than its own, and Random Library fills in saved-album release dates from it. Release List's upcoming (pre-save) releases also show on the site in a collapsible **Coming Soon** section. A computer away from home can use the public read-only address (for example `https://spotify.example.com`); it loads from there but cannot push.
 

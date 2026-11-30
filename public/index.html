@@ -31,20 +31,20 @@
     </a>
   </nav>
 
-  <div class="rl-modal-backdrop" id="pickModal" hidden>
-    <div class="rl-modal-card">
+  <div class="rl-window-backdrop" id="pickModal" hidden>
+    <div class="rl-pick" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
       <div class="rl-card-artwork-wrapper" id="pickArt"></div>
       <div class="rl-pick-title" id="pickTitle"></div>
-      <div class="rl-pick-artist" id="pickArtist"></div>
+      <div class="rl-sub" id="pickArtist"></div>
       <div class="rl-pick-actions">
         <a class="rl-btn primary" id="pickOpen">Open in Spotify</a>
-        <button class="rl-btn" id="pickAgain">Another</button>
+        <button type="button" class="rl-btn" id="pickAgain">Another</button>
       </div>
     </div>
   </div>
 
-  <div class="rl-modal-backdrop" id="settingsModal" hidden>
-    <div class="rl-modal-card rl-settings-card" id="settingsCard"></div>
+  <div class="rl-window-backdrop" id="settingsModal" hidden>
+    <div class="rl-window" id="settingsWindow" role="dialog" aria-modal="true" aria-label="Settings"></div>
   </div>
 
   <script src="app.js"></script>
