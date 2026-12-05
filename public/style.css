@@ -5,6 +5,7 @@
   --rl-tint: rgba(255, 255, 255, 0.08); --rl-tint-strong: rgba(255, 255, 255, 0.16); --rl-line: rgba(255, 255, 255, 0.14);
   color-scheme: dark;
 }
+html[data-provider="tidal"] { --rl-accent: #ffffff; --rl-on-accent: #000000; }
 html, body { margin: 0; background: #121212; color: var(--rl-text); }
 body {
   font: 13px/1.35 "Spotify Mix", CircularSp, "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -39,7 +40,7 @@ button, input, select { font: inherit; }
 
 .rl-seg { display: inline-flex; align-items: center; padding: 3px; gap: 2px; border-radius: 500px; background: var(--rl-tint); border: 1px solid var(--rl-line); }
 .rl-seg button { min-height: 28px; padding: 0 13px; border: none; border-radius: 500px; background: transparent; color: var(--rl-sub); font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
-.rl-seg button:hover:not(:disabled) { color: var(--rl-text); }
+.rl-seg button:hover:not(:disabled):not([aria-pressed="true"]) { color: var(--rl-text); }
 .rl-seg button[aria-pressed="true"] { background: var(--rl-text); color: #121212; }
 .rl-seg button:disabled { opacity: 0.35; cursor: default; }
 .rl-seg .label { padding: 0 2px; color: var(--rl-sub); font-size: 12px; font-weight: 600; white-space: nowrap; }

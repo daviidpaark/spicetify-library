@@ -99,7 +99,7 @@ function artistVariants(album) {
 function recordKeys(item) {
   const keys = artistVariants(item).flatMap((artist) => albumKeys(artist, item.title));
   const ids = [item.releaseId, item.groupId].filter(Boolean).map((id) => `mb:${id}`);
-  return [...new Set([...keys, ...ids, ...(item.spotifyIds || []).map((id) => `spotify:${id}`)])];
+  return [...new Set([...keys, ...ids, ...(item.uris || [])])];
 }
 
 // Copies are grouped by a shared artist and title, a shared MusicBrainz ID, or a title that only one album has on
@@ -193,7 +193,7 @@ function lookupGroup(index, keys) {
   return null;
 }
 
-// An ID match finds the copy that carries the ID (an album saved on Spotify), which the index may not have grouped
+// An ID match finds the copy that carries the ID (an album saved on the streaming service), which the index may not have grouped
 // with a Navidrome copy credited or titled differently, so the artist and title match fills in what it's missing.
 function addTitleMatch(byId, byTitle) {
   return byId && byTitle && byId !== byTitle && !byId.n ? { ...byTitle, ...byId } : byId || byTitle;
@@ -478,13 +478,11 @@ function createBadges(config = readConfig(), { onUpdate = () => {} } = {}) {
     if (!index || !album?.uri) return null;
     if (results.has(album.uri)) return results.get(album.uri);
     const artists = [...new Set([album.artist, ...(album.artistNames || [])].filter(Boolean))];
-    const spotifyId = album.uri.replace("spotify:album:", "");
-    const bySpotify = lookupGroup(index, [`spotify:${spotifyId}`]);
-    const group = addTitleMatch(bySpotify, lookupAlbum(index, artists, [album.name]));
-    const how = bySpotify ? "Spotify album ID" : "artist and title";
+    const byId = lookupGroup(index, [album.uri]);
+    const group = addTitleMatch(byId, lookupAlbum(index, artists, [album.name]));
     const have = servers
       .filter((code) => group?.[code])
-      .map((code) => ({ code, href: ownedLink(config, code, group[code], machine), title: `In ${NAMES[code]} (matched by ${how})` }));
+      .map((code) => ({ code, href: ownedLink(config, code, group[code], machine), title: `In ${NAMES[code]} (matched by artist and title)` }));
     const missing = servers.includes("n") ? !group?.n : have.length === 0;
     const result = {};
     if (have.length) result.have = have;
@@ -502,8 +500,10 @@ function createBadges(config = readConfig(), { onUpdate = () => {} } = {}) {
   return {
     enabled: servers.length > 0,
     status: () => ({ enabled: servers.length > 0, builtAt, failed: Object.keys(errors).map((code) => NAMES[code]) }),
-    setSpotifyAlbums(albums) {
-      items.s = albums.map((a) => ({ id: a.uri, title: a.name, artist: a.artist, artists: a.artistNames, spotifyIds: [a.uri.replace("spotify:album:", "")] }));
+    // The albums saved in this container's own service, matched by their URI
+    setLibraryAlbums(albums, label) {
+      NAMES.s = label;
+      items.s = albums.map((a) => ({ id: a.uri, title: a.name, artist: a.artist, artists: a.artistNames, uris: [a.uri] }));
       if (index) regroup();
     },
     forAlbum,

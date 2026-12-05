@@ -78,7 +78,7 @@ const album = (id, name, artist, extra = {}) => ({ uri: "spotify:album:" + id, n
 test("defaults: no library servers configured means no badges", async () => {
   for (const badges of [createBadges(), createBadges(readConfig({}))]) {
     assert.equal(typeof badges.enabled, "boolean");
-    badges.setSpotifyAlbums([]);
+    badges.setLibraryAlbums([], "Spotify");
     if (!badges.enabled) assert.equal(badges.forAlbum(album("a", "Anything", "Anyone")), null);
     badges.stop();
   }
@@ -89,7 +89,7 @@ test("defaults: no library servers configured means no badges", async () => {
 
 test("albums in a library get its icon with a link, matched across editions", async () => {
   const badges = createBadges(config());
-  badges.setSpotifyAlbums([album("saved1", "First Album", "Artist One")]);
+  badges.setLibraryAlbums([album("saved1", "First Album", "Artist One")], "Spotify");
   await badges.rebuild();
   const found = badges.forAlbum(album("saved1", "First Album", "Artist One"));
   assert.deepEqual(found.have.map((link) => link.code), ["n", "j"]);

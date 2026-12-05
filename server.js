@@ -1,5 +1,5 @@
-// Spicetify Library: a browsable mobile copy of the Random Library and Release List
-// Spicetify apps, built from snapshots those apps push on Refresh.
+// Streaming Library: a browsable mobile copy of the Random Library and Release List apps for Spotify
+// (Spicetify) or Tidal (TidaLuna), built from snapshots those apps push. One container serves one service.
 // PORT is read-only and safe to publish; SYNC_PORT also accepts pushes and stays on the LAN.
 const http = require("node:http");
 const fs = require("node:fs");
@@ -11,9 +11,19 @@ const { createBadges } = require("./badges.js");
 const PORT = Number(process.env.PORT) || 8080;
 const SYNC_PORT = Number(process.env.SYNC_PORT) || 8081;
 const DATA_DIR = process.env.DATA_DIR || "/data";
-// Only Spotify's desktop client may push from a browser context, so a web page opened on a
-// LAN device cannot overwrite the snapshots
-const SYNC_ORIGIN = process.env.SYNC_ORIGIN || "https://xpui.app.spotify.com";
+// The service whose library this container holds. Entries carry "<provider>:album:<id>" style URIs.
+// Upcoming releases are Spotify pre-saves on Spotify and ordinary not-yet-out albums on Tidal.
+const PROVIDERS = {
+  spotify: { label: "Spotify", origin: "https://xpui.app.spotify.com", preRelease: "spotify:prerelease:" },
+  tidal: { label: "Tidal", origin: "https://desktop.tidal.com", preRelease: "tidal:album:" },
+};
+const PROVIDER = PROVIDERS[process.env.PROVIDER] ? process.env.PROVIDER : "spotify";
+const { label: PROVIDER_LABEL, preRelease: PRE_RELEASE_PREFIX } = PROVIDERS[PROVIDER];
+const ALBUM_PREFIX = `${PROVIDER}:album:`;
+const ARTIST_PREFIX = `${PROVIDER}:artist:`;
+// Only the service's desktop client may push from a browser context, so a web page opened on a
+// LAN device cannot overwrite the snapshots. Pushes from the TidaLuna plugins run in Node and send no Origin.
+const SYNC_ORIGIN = process.env.SYNC_ORIGIN || PROVIDERS[PROVIDER].origin;
 const PUBLIC_DIR = path.join(__dirname, "public");
 const LIBRARY_FILE = path.join(DATA_DIR, "library.json");
 const RELEASES_FILE = path.join(DATA_DIR, "releases.json");
@@ -133,7 +143,7 @@ function cleanAlbums(input) {
   if (!Array.isArray(input)) return [];
   const albums = [];
   for (const entry of input) {
-    if (!entry || !text(entry.uri).startsWith("spotify:album:")) continue;
+    if (!entry || !text(entry.uri).startsWith(ALBUM_PREFIX)) continue;
     const trackCount = Number(entry.trackCount) || 0;
     let type = RELEASE_TYPES.includes(entry.type) ? entry.type : "album";
     if (type === "single" && trackCount >= EP_MIN_TRACKS) type = "ep";
@@ -163,12 +173,12 @@ function cleanReleaseSync(input) {
   if (!input || typeof input !== "object") return sync;
   if (input.artistTotals && typeof input.artistTotals === "object") {
     for (const [uri, total] of Object.entries(input.artistTotals)) {
-      if (uri.startsWith("spotify:artist:") && Number.isInteger(total) && total >= 0) sync.artistTotals[uri] = total;
+      if (uri.startsWith(ARTIST_PREFIX) && Number.isInteger(total) && total >= 0) sync.artistTotals[uri] = total;
     }
   }
   if (Array.isArray(input.preReleases)) {
     sync.preReleases = input.preReleases
-      .filter((entry) => entry && text(entry.uri).startsWith("spotify:prerelease:"))
+      .filter((entry) => entry && text(entry.uri).startsWith(PRE_RELEASE_PREFIX))
       .map((entry) => ({
         uri: entry.uri,
         name: text(entry.name),
@@ -188,7 +198,7 @@ function cleanReleaseSync(input) {
 function cleanArtists(input) {
   if (!Array.isArray(input)) return [];
   return input
-    .filter((entry) => entry && text(entry.uri).startsWith("spotify:artist:"))
+    .filter((entry) => entry && text(entry.uri).startsWith(ARTIST_PREFIX))
     .map((entry) => ({ uri: entry.uri, name: text(entry.name), imageUrl: imageUrl(entry.imageUrl) }));
 }
 
@@ -268,7 +278,7 @@ function rebuildIndex() {
   });
 
   index = { albums, artists, items, byArtist, savedUris, savedNames, savedExactNames, artistKeyOf, discover: null };
-  badges.setSpotifyAlbums(library.albums);
+  badges.setLibraryAlbums(library.albums, PROVIDER_LABEL);
 }
 
 // Discover pool: catalog releases flagged by whether any edition is saved, editions of one title grouped
@@ -506,6 +516,7 @@ function pick(list) {
 const QUERIES = {
   "/api/meta": () => ({
     version: APP_VERSION,
+    provider: PROVIDER,
     library: { syncedAt: library.syncedAt, albums: index.albums.length, artists: index.artists.length, groupColors: library.groupColors },
     releases: { syncedAt: releases.syncedAt, count: index.items.length, settings: releases.settings },
     badges: badges.status(),
@@ -836,11 +847,22 @@ async function handleSync(req, res, sync) {
 }
 
 // The apps load the stored snapshots back, so another device can skip its own sync. Both ports serve them:
-// the public port already shows the same albums and releases, and only Spotify's client gets CORS access.
+// the public port already shows the same albums and releases, and only the service's client gets CORS access.
 const PULLS = {
   "/api/sync/library": () => library,
   "/api/sync/releases": () => releases,
 };
+
+// The page and manifest name the service; the page also tells the script which one it is
+function branded(file, data) {
+  if (PROVIDER === "spotify") return data;
+  if (file.endsWith(".svg")) return data.toString("utf8").replaceAll("#1ed760", "#ffffff");
+  if (!/\.(html|webmanifest)$/.test(file)) return data;
+  return data
+    .toString("utf8")
+    .replaceAll("Spotify", PROVIDER_LABEL)
+    .replace('data-provider="spotify"', `data-provider="${PROVIDER}"`);
+}
 
 function createServer(allowWrite) {
   return http.createServer((req, res) => {
@@ -880,9 +902,11 @@ function createServer(allowWrite) {
 
     const entry = STATIC_FILES[url.pathname];
     if (!entry) return send(req, res, 404, "not found");
-    fs.readFile(path.join(PUBLIC_DIR, entry[0]), (err, data) => {
+    // Tidal's icons are black and white to match its app
+    const file = PROVIDER === "tidal" && entry[0].endsWith(".png") ? `tidal-${entry[0]}` : entry[0];
+    fs.readFile(path.join(PUBLIC_DIR, file), (err, data) => {
       if (err) return send(req, res, 404, "not found");
-      send(req, res, 200, data, { "Content-Type": entry[1] });
+      send(req, res, 200, branded(entry[0], data), { "Content-Type": entry[1] });
     });
   });
 }
@@ -891,7 +915,7 @@ if (require.main === module) {
   loadSnapshots();
   badges.start();
   const servers = [
-    createServer(false).listen(PORT, () => console.log(`Spicetify Library v${APP_VERSION}: read-only site listening on :${PORT}`)),
+    createServer(false).listen(PORT, () => console.log(`Streaming Library v${APP_VERSION} (${PROVIDER_LABEL}): read-only site listening on :${PORT}`)),
     createServer(true).listen(SYNC_PORT, () => console.log(`sync endpoint listening on :${SYNC_PORT} (data: ${DATA_DIR})`)),
   ];
 

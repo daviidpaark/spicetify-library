@@ -1,7 +1,7 @@
 services:
-  spicetify-library:
-    image: ghcr.io/daviidpaark/spicetify-library:latest
-    container_name: spicetify-library
+  streaming-library:
+    image: ghcr.io/daviidpaark/streaming-library:latest
+    container_name: streaming-library
     restart: unless-stopped
     ports:
       - "8080:8080"

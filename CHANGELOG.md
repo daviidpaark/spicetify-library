@@ -1,9 +1,21 @@
 # Changelog
 
-All notable changes to `spicetify-library` will be documented in this file.
+All notable changes to `streaming-library` (formerly `spicetify-library`) will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-12-05
+
+### Changed
+- **Renamed to Streaming Library:** The repository and image are now `streaming-library` (`ghcr.io/daviidpaark/streaming-library`). The old image gets no further updates, so switch `image:` in your compose file. Snapshots and settings carry over.
+
+### Added
+- **Tidal:** `PROVIDER=tidal` makes a container hold a Tidal library pushed by the Random Library and Release List TidaLuna plugins. Links open in Tidal, the page is titled Tidal Library, and Release List's not-yet-released albums show in Coming Soon. Its accent and icons are black and white to match Tidal's app. Run one container per service.
+
+### Fixed
+- **Library badges:** Their tooltips say they matched by artist and title, which is how the copies on your servers are found, instead of naming the service's album ID.
+- **Tabs:** Hovering the selected Albums, Artists or Discover tab no longer hides its label.
 
 ## [0.1.12] - 2026-11-30
 

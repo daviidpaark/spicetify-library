@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "spicetify-library-"));
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "streaming-library-"));
 process.env.DATA_DIR = dataDir;
 const { createServer, loadSnapshots, closeEvents } = require("../server.js");
 

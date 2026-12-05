@@ -1,7 +1,7 @@
 {
-  "name": "spicetify-library",
-  "version": "0.1.12",
-  "description": "Mobile web copy of the Random Library and Release List Spicetify apps",
+  "name": "streaming-library",
+  "version": "0.2.0",
+  "description": "Mobile web copy of the Random Library and Release List apps for Spotify and Tidal",
   "license": "MIT",
   "private": true,
   "main": "server.js",

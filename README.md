@@ -1,8 +1,13 @@
-# Spicetify Library
+# Streaming Library
 
-A small self-hosted website that mirrors the [Random Library](https://github.com/daviidpaark/random-library) and [Release List](https://github.com/daviidpaark/release-list) Spicetify apps, so you can browse your saved albums, followed artists, and new releases from a phone or any other browser.
+A small self-hosted website that mirrors the Random Library and Release List apps, so you can browse your saved albums, followed artists, and new releases from a phone or any other browser. It works with either service the apps run in:
 
-The two Spicetify apps push a snapshot of what they already have loaded. The website only reads that snapshot: it makes no Spotify API calls and needs no Spotify login. Tapping an album or artist opens it in Spotify through an `open.spotify.com` link.
+- **Spotify:** the [Random Library](https://github.com/daviidpaark/random-library) and [Release List](https://github.com/daviidpaark/release-list) Spicetify apps.
+- **Tidal:** the Random Library and Release List [TidaLuna plugins](https://github.com/daviidpaark/luna-plugins).
+
+The apps push a snapshot of what they already have loaded. The website only reads that snapshot: it makes no streaming API calls and needs no login. Tapping an album or artist opens it in the service through an `open.spotify.com` or `tidal.com` link. One container holds one service's library; run two for both.
+
+Formerly Spicetify Library (`ghcr.io/daviidpaark/spicetify-library`), which gets no further updates.
 
 ## Features
 
@@ -22,9 +27,9 @@ The container listens on two ports:
 | Port | Purpose |
 | --- | --- |
 | `8080` | Read-only website. Safe to put behind a reverse proxy. |
-| `8081` | Same website plus the sync endpoint the Spicetify apps push to. Keep this on your local network. |
+| `8081` | Same website plus the sync endpoint the apps push to. Keep this on your local network. |
 
-Anything on your network that can reach the sync port can replace the stored snapshot, so do not expose it publicly. Web pages other than Spotify's desktop client are refused by the browser. The read-only port has no authentication; anyone who can reach it can see your library.
+Anything on your network that can reach the sync port can replace the stored snapshot, so do not expose it publicly. Web pages other than the service's desktop client are refused by the browser. The read-only port has no authentication; anyone who can reach it can see your library.
 
 ## Install
 
@@ -32,16 +37,29 @@ Anything on your network that can reach the sync port can replace the stored sna
 
 ```yaml
 services:
-  spicetify-library:
-    image: ghcr.io/daviidpaark/spicetify-library:latest
-    container_name: spicetify-library
+  spotify-library:
+    image: ghcr.io/daviidpaark/streaming-library:latest
+    container_name: spotify-library
     restart: unless-stopped
     ports:
       - "8080:8080"
       - "8081:8081"
     volumes:
-      - ./data:/data
+      - ./spotify:/data
+  tidal-library:
+    image: ghcr.io/daviidpaark/streaming-library:latest
+    container_name: tidal-library
+    restart: unless-stopped
+    environment:
+      - PROVIDER=tidal
+    ports:
+      - "8090:8080"
+      - "8091:8081"
+    volumes:
+      - ./tidal:/data
 ```
+
+Leave out the service you don't use.
 
 ```bash
 docker compose up -d
@@ -49,7 +67,7 @@ docker compose up -d
 
 The snapshot is stored in the `/data` volume and survives restarts. The container runs as UID `1000`, so the mounted folder must be writable by that user.
 
-Behind a reverse proxy on the same Docker network, proxy your public hostname to `spicetify-library:8080` and publish only port `8081` to the host.
+Behind a reverse proxy on the same Docker network, proxy your public hostname to the container's port `8080` (for example `spotify-library:8080`) and publish only port `8081` to the host.
 
 To build the image yourself, replace `image:` with `build: .` in a clone of this repository.
 
@@ -60,13 +78,14 @@ To build the image yourself, replace `image:` with `build: .` in a clone of this
 | `PORT` | `8080` | Read-only website port |
 | `SYNC_PORT` | `8081` | Website and sync endpoint port |
 | `DATA_DIR` | `/data` | Where snapshots are stored |
-| `SYNC_ORIGIN` | `https://xpui.app.spotify.com` | Browser origin allowed to push to the sync port (Spotify's desktop client) |
+| `PROVIDER` | `spotify` | Which service's library this container holds: `spotify` or `tidal` |
+| `SYNC_ORIGIN` | `https://xpui.app.spotify.com`, or `https://desktop.tidal.com` for Tidal | Browser origin allowed to push to the sync port (the service's desktop client) |
 
 ## Library Badges
 
 The server can mark albums that are also in your music libraries, so a phone without browser extensions gets the same icons as the [Library Badges](https://github.com/daviidpaark/library-badges) userscript. The server holds the logins and does the matching; pages only receive the resulting links, so no login ever reaches a browser. Badges are off until at least one library server is configured, and each device turns them on under **Settings → Library Badges**.
 
-Albums in a library get its icon in the cover's corner, linking to the album there. Albums Navidrome doesn't have get a **↓** to your chosen downloader (resting the mouse on the icons, or tapping them, lists every link), and a **?** when Navidrome probably has them under another title or credit. Only music is matched, and the Spotify copy is left out because the In Library check already shows it.
+Albums in a library get its icon in the cover's corner, linking to the album there. Albums Navidrome doesn't have get a **↓** to your chosen downloader (resting the mouse on the icons, or tapping them, lists every link), and a **?** when Navidrome probably has them under another title or credit. Only music is matched, and the streaming copy is left out because the In Library check already shows it.
 
 The server fetches every album list when it starts and every six hours, and checks each library's newest album every five minutes to pick up additions sooner. A server that can't be reached keeps its last list, and Settings names it.
 
@@ -94,6 +113,16 @@ On another computer, enter the same address and the apps load what was pushed in
 
 After that, each app also pushes automatically whenever you press its **Refresh** button. Random Library sends saved albums and followed artists; Release List sends its release catalog. Random Library also pushes in the background whenever Spotify is open and you save or remove an album or follow or unfollow an artist, even when its page is closed.
 
+## Syncing From Tidal
+
+1. In Tidal, open **Luna Settings → Plugins** and expand Random Library or Release List.
+2. Enter the sync address, for example `http://192.168.1.100:8091`. The address is shared between the two plugins.
+3. Press **Sync now**, or open each plugin once.
+
+Random Library pushes saved albums and followed artists whenever it loads or refreshes them, and Release List pushes its feed after each sync. Albums that aren't out yet show in Coming Soon. The plugins push from Tidal's Node side, so the sync port needs no CORS setting for them.
+
+## Live Updates
+
 Open pages update on their own: the server announces each push on `GET /api/events`, and the page reloads the current view in place, keeping filters, search and scroll position. Reverse proxies need to pass that event stream through unbuffered; Caddy and nginx (which honors the `X-Accel-Buffering: no` header) do by default.
 
 ## Development
@@ -112,12 +141,12 @@ Icons come from [Material Icons](https://github.com/google/material-design-icons
 
 ## Disclaimer
 
-This project is an independent, open-source project and is not affiliated with, sponsored by, or endorsed by Spotify. Spotify is a registered trademark of Spotify AB.
+This project is an independent, open-source project and is not affiliated with, sponsored by, or endorsed by Spotify or TIDAL. Spotify is a registered trademark of Spotify AB. TIDAL is a trademark of TIDAL Music AS.
 
 ## AI Disclosure
 
 > [!NOTE]
-> This is a personal homelab project developed with the assistance of **Claude Code (Claude Opus)**. It is shared publicly for other Spotify and Spicetify users.
+> This is a personal homelab project developed with the assistance of **Claude Code (Claude Opus)**. It is shared publicly for other Spotify, Spicetify and TidaLuna users.
 
 ## License
 

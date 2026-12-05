@@ -1,5 +1,5 @@
-// Mobile copy of the Random Library and Release List Spicetify apps. All data comes from the
-// server in pages; albums and artists open in Spotify through open.spotify.com links.
+// Mobile copy of the Random Library and Release List apps. All data comes from the server in pages;
+// albums and artists open in the service the server holds (Spotify or Tidal) through its web links.
 const BATCH_SIZE = 60;
 const MAX_PAGE_SIZE = 200;
 const SYNC_RETRY_MS = 2000;
@@ -143,9 +143,13 @@ async function api(path, params = {}) {
   return res.json();
 }
 
-function spotifyLink(uri) {
+const PROVIDER = document.documentElement.dataset.provider === "tidal" ? "tidal" : "spotify";
+const PROVIDER_LABEL = PROVIDER === "tidal" ? "Tidal" : "Spotify";
+
+function serviceLink(uri) {
   const [, kind, id] = String(uri || "").split(":");
-  return id ? `https://open.spotify.com/${kind}/${id}` : "";
+  if (!id) return "";
+  return PROVIDER === "tidal" ? `https://tidal.com/${kind}/${id}` : `https://open.spotify.com/${kind}/${id}`;
 }
 
 function iconButton(label, icon, onClick) {
@@ -269,7 +273,7 @@ function selectBox(label, options, value, onChange) {
 // ---------------------------------------------------------------------------
 function artwork(item, className) {
   const wrapper = el("a", className);
-  wrapper.href = spotifyLink(item.uri);
+  wrapper.href = serviceLink(item.uri);
   if (item.imageUrl) {
     const img = el("img", "rl-card-artwork");
     img.src = item.imageUrl;
@@ -308,7 +312,7 @@ function showMenu(owner, rows) {
 function editionRows(album) {
   return album.editions.map((edition) => {
     const row = el("a", "rl-menu-item" + (edition.uri === album.uri ? " current" : ""));
-    row.href = spotifyLink(edition.uri);
+    row.href = serviceLink(edition.uri);
     const text = el("span", "rl-menu-text", edition.name);
     const tracks = edition.trackCount > 0 ? `${edition.trackCount} ${edition.trackCount === 1 ? "track" : "tracks"}` : "";
     text.appendChild(el("span", "rl-sub", [tracks, String(edition.releaseDate || "").slice(0, 4)].filter(Boolean).join(" · ")));
@@ -407,7 +411,7 @@ function libraryBadges(badges) {
 // album is saved.
 function albumCard(album, palette, { compact = false, showSaved = true, date = formatCardDate(album.releaseDate) } = {}) {
   const card = el("div", "rl-card" + (compact ? " rl-single" : ""));
-  const link = spotifyLink(album.uri);
+  const link = serviceLink(album.uri);
 
   // lbm-small-cover keeps the Library Badges userscript's icons small enough for this cover
   const art = artwork(album, "rl-card-artwork-wrapper" + (compact ? " lbm-small-cover" : ""));
@@ -424,7 +428,7 @@ function albumCard(album, palette, { compact = false, showSaved = true, date = f
   title.title = album.name;
 
   const artistRow = el("div", "rl-card-byline");
-  const artistLink = spotifyLink(album.artistUri);
+  const artistLink = serviceLink(album.artistUri);
   const artist = el(artistLink ? "a" : "span", "rl-card-artist", album.artist);
   if (artistLink) artist.href = artistLink;
   artistRow.appendChild(artist);
@@ -704,15 +708,15 @@ function stepArtist(delta) {
 }
 
 function renderArtist(artistId) {
-  const uri = "spotify:artist:" + artistId;
+  const uri = `${PROVIDER}:artist:${artistId}`;
   const header = el("div", "rl-row between rl-header");
   const who = el("div", "rl-row rl-who");
   const avatar = el("img", "rl-avatar");
   avatar.alt = "";
   const info = el("div", "rl-who-text");
   const name = el("a", "rl-title");
-  name.href = spotifyLink(uri);
-  name.title = "Open in Spotify";
+  name.href = serviceLink(uri);
+  name.title = `Open in ${PROVIDER_LABEL}`;
   const count = el("div", "rl-sub", "Loading…");
   count.setAttribute("role", "status");
   info.append(name, count);
@@ -788,7 +792,7 @@ function renderArtist(artistId) {
   load();
 }
 
-// Random Album and Random Release show the pick before leaving for Spotify
+// Random Album and Random Release show the pick before leaving for the service
 async function randomPick() {
   if (state.mode === "artists") {
     // With an artist open, the pick comes from all of them
@@ -820,7 +824,7 @@ async function showPick() {
   }
   $("pickTitle").textContent = album.name;
   $("pickArtist").textContent = album.artist + (album.releaseDate ? " · " + album.releaseDate.slice(0, 4) : "");
-  $("pickOpen").href = spotifyLink(album.uri);
+  $("pickOpen").href = serviceLink(album.uri);
   $("pickModal").hidden = false;
   showModal();
 }
